@@ -1,13 +1,16 @@
-# MediShip v1 (prototype)
+# MediShip
 
-Request-and-accept loop from the Notion business study: a user broadcasts an OTC medicine request,
-nearby pharmacies see it live, the first one to say "I have it" wins.
+Find a medicine nearby, fast. Broadcast a request and the first pharmacy that has it accepts.
 
-Run: `npm install && npm run dev`, open `/` (customer) and `/pharmacy` (in another tab).
+One Expo codebase runs in **Expo Go** (iOS/Android) and on the **web**.
 
-Known limits (on purpose for v1):
-- Requests live in server memory (`lib/store.ts`), so they reset on restart and won't work on
-  multi-instance serverless hosting. Next: Supabase table + realtime.
-- No auth, payments, or prescription flow. OTC only, per the study's scope.
-- Area matching is exact text. Next: geolocation / radius.
-- Colors and name are placeholders (brand direction still open).
+```bash
+npm install
+npx expo start          # press w for web, or scan the QR code with Expo Go
+```
+
+## Status
+- All 23 wireframe screens are ported (customer flow, pharmacy flow, failure states).
+- Next: wire the flow (cart, timers, hold), then Supabase for the real broadcast and accept loop.
+- `reference/` holds the earlier Next.js prototype of the matching loop.
+- `tools/wireframe-gen/` is the script that converted the wireframe HTML into React Native screens.

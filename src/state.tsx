@@ -1,0 +1,96 @@
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Item, Req, backend } from './backend';
+
+const SEED: Item[] = [
+  { id: 'crocin', name: 'Crocin Advance 650mg', pack: 'Strip · MRP ₹80', unit: 'strip', mrp: 80, qty: 1 },
+  { id: 'electral', name: 'Electral ORS 21.8g', pack: 'ORS sachet', unit: 'sachet', mrp: 22, qty: 2 },
+];
+
+type Ctx = {
+  name: string; setName(n: string): void;
+  phone: string; setPhone(p: string): void;
+  area: string; setArea(a: string): void;
+  pharmacyName: string; setPharmacyName(n: string): void;
+  items: Item[]; setQty(id: string, qty: number): void; remove(id: string): void; resetCart(): void;
+  reqId?: string; setReqId(id?: string): void;
+};
+const C = createContext<Ctx>(null as never);
+export const useApp = () => useContext(C);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [name, setName] = useState('Aruthra');
+  const [phone, setPhone] = useState('');
+  const [area, setArea] = useState('Anna Nagar, Chennai');
+  const [pharmacyName, setPharmacyName] = useState('Krishna Medicals');
+  const [items, setItems] = useState<Item[]>(SEED);
+  const [reqId, setReqId] = useState<string | undefined>();
+  const value = useMemo<Ctx>(() => ({
+    name, setName, phone, setPhone, area, setArea, pharmacyName, setPharmacyName, items, reqId, setReqId,
+    setQty: (id, qty) => setItems((a) => a.map((i) => (i.id === id ? { ...i, qty: Math.max(1, Math.min(20, qty)) } : i))),
+    remove: (id) => setItems((a) => a.filter((i) => i.id !== id)),
+    resetCart: () => setItems(SEED),
+  }), [name, phone, area, pharmacyName, items, reqId]);
+  return <C.Provider value={value}>{children}</C.Provider>;
+}
+
+// Live request: re-reads on every backend change and on a 1s tick so countdowns and expiries update.
+export function useRequest(id?: string) {
+  const [req, setReq] = useState<Req | undefined>();
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!id) return;
+    let alive = true;
+    const pull = () => backend.get(id).then((r) => alive && setReq(r ? { ...r } : r));
+    pull();
+    const off = backend.subscribe(pull);
+    const t = setInterval(() => { setNow(Date.now()); pull(); }, 1000);
+    return () => { alive = false; off(); clearInterval(t); };
+  }, [id]);
+  return { req, now };
+}
+
+export function mmss(ms: number) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export function usePersisted(key: string, initial = '') {
+  const [v, setV] = useState(initial);
+  useEffect(() => { AsyncStorage.getItem(key).then((x) => x && setV(x)); }, [key]);
+  return [v, (n: string) => { setV(n); void AsyncStorage.setItem(key, n); }] as const;
+}
+
+export function useMyRequest() {
+  const { reqId } = useApp();
+  return useRequest(reqId);
+}
+
+// Open requests (pharmacy side) polled every second.
+export function useOpenRequests() {
+  const [list, setList] = useState<Req[]>([]);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    let alive = true;
+    const pull = () => backend.listOpen().then((r) => alive && setList(r));
+    pull();
+    const off = backend.subscribe(pull);
+    const t = setInterval(() => { setNow(Date.now()); pull(); }, 1000);
+    return () => { alive = false; off(); clearInterval(t); };
+  }, []);
+  return { list, now };
+}
+
+export function useHeld(pharmacy: string) {
+  const [list, setList] = useState<Req[]>([]);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    let alive = true;
+    const pull = () => backend.listHeld(pharmacy).then((r) => alive && setList(r));
+    pull();
+    const off = backend.subscribe(pull);
+    const t = setInterval(() => { setNow(Date.now()); pull(); }, 1000);
+    return () => { alive = false; off(); clearInterval(t); };
+  }, [pharmacy]);
+  return { list, now };
+}

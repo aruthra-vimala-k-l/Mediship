@@ -3,12 +3,18 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from '../ui';
 import { useGo } from '../nav';
+import { useRouter } from 'expo-router';
+import { mmss, useApp, useHeld } from '../state';
 
 export default function PharmacyHomeScreen() {
   const go = useGo();
+  const router = useRouter();
+  const { pharmacyName } = useApp();
+  const { list, now } = useHeld(pharmacyName);
+  const first = list[0];
   return (
 <View style={{"overflow":"hidden","flexDirection":"column","backgroundColor":"rgb(246, 248, 245)","flex":1}}><View style={{"paddingTop":40,"paddingRight":20,"paddingLeft":20,"flexDirection":"column","rowGap":4,"columnGap":4}}><Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":13}}>{"MediShip Partner"}</Text>
-<Text style={{"color":"rgb(18, 22, 26)","fontFamily":"BricolageGrotesque_700Bold","fontSize":26,"letterSpacing":-0.52}}>{"Krishna Medicals"}</Text></View>
+<Text style={{"color":"rgb(18, 22, 26)","fontFamily":"BricolageGrotesque_700Bold","fontSize":26,"letterSpacing":-0.52}}>{pharmacyName}</Text></View>
 <View style={{"paddingTop":18,"paddingRight":20,"paddingBottom":28,"paddingLeft":20,"flexGrow":1,"flexDirection":"column","rowGap":14,"columnGap":14}}><View style={{"paddingTop":16,"paddingRight":16,"paddingBottom":16,"paddingLeft":16,"borderTopLeftRadius":14,"borderTopRightRadius":14,"borderBottomRightRadius":14,"borderBottomLeftRadius":14,"borderTopWidth":1,"borderTopColor":"rgb(221, 229, 221)","borderStyle":"solid","borderRightWidth":1,"borderRightColor":"rgb(221, 229, 221)","borderBottomWidth":1,"borderBottomColor":"rgb(221, 229, 221)","borderLeftWidth":1,"borderLeftColor":"rgb(221, 229, 221)","flexDirection":"column","rowGap":10,"columnGap":10,"backgroundColor":"rgb(233, 239, 232)"}}><View style={{"flexDirection":"row","justifyContent":"space-between","rowGap":12,"columnGap":12}}><Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":14}}>{"Subscription"}</Text>
 <Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":14}}>{"Active"}</Text></View>
 <View style={{"flexDirection":"row","justifyContent":"space-between","rowGap":12,"columnGap":12}}><Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":14}}>{"Renews"}</Text>
@@ -24,9 +30,9 @@ export default function PharmacyHomeScreen() {
 <Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{"Holds expired unpaid"}</Text></View></View>
 <Text style={{"marginTop":6,"color":"rgb(18, 22, 26)","fontFamily":"BricolageGrotesque_700Bold","fontSize":15,"letterSpacing":-0.3}}>{"Held now"}</Text>
 <View style={{"paddingTop":16,"paddingRight":16,"paddingBottom":16,"paddingLeft":16,"borderTopLeftRadius":14,"borderTopRightRadius":14,"borderBottomRightRadius":14,"borderBottomLeftRadius":14,"borderTopWidth":1,"borderTopColor":"rgb(221, 229, 221)","borderStyle":"solid","borderRightWidth":1,"borderRightColor":"rgb(221, 229, 221)","borderBottomWidth":1,"borderBottomColor":"rgb(221, 229, 221)","borderLeftWidth":1,"borderLeftColor":"rgb(221, 229, 221)","flexDirection":"column","rowGap":10,"columnGap":10,"backgroundColor":"rgb(255, 255, 255)"}}><View style={{"flexDirection":"row","justifyContent":"space-between","rowGap":12,"columnGap":12}}><Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":14}}>{"Order for pickup"}</Text>
-<Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":14}}>{"2 items"}</Text></View>
-<View style={{"flexDirection":"row","justifyContent":"space-between","rowGap":12,"columnGap":12}}><Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":14}}>{"Hold ends in"}</Text>
-<Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":14}}>{"28 min"}</Text></View></View>
-<View style={{"marginTop":"auto","flexDirection":"column"}}><Pressable onPress={() => go("PharmacyRequest.dc.html")} accessibilityRole="button" style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","boxShadow":"rgba(20, 56, 37, 0.28) 0px 8px 18px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(34, 99, 63)","rgb(20, 56, 37)"]} locations={[0,1]} start={{x:0.250,y:0.067}} end={{x:0.750,y:0.933}} style={StyleSheet.absoluteFill}/><Text style={{"color":"rgb(255, 255, 255)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{"View incoming requests"}</Text></Pressable></View></View></View>
+<Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":14}}>{first ? `${first.items.reduce((n, i) => n + i.qty, 0)} items` : "None"}</Text></View>
+<View style={{"flexDirection":"row","justifyContent":"space-between","rowGap":12,"columnGap":12}}><Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":14}}>{first?.status === "paid" ? "Pickup by" : "Payment due in"}</Text>
+<Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":14}}>{first ? mmss((first.status === "paid" ? first.pickupUntil! : first.payByAt!) - now) : "-"}</Text></View></View>
+<View style={{"marginTop":"auto","flexDirection":"column"}}><Pressable onPress={() => router.push("/pharmacy/request")} accessibilityRole="button" style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","boxShadow":"rgba(20, 56, 37, 0.28) 0px 8px 18px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(34, 99, 63)","rgb(20, 56, 37)"]} locations={[0,1]} start={{x:0.250,y:0.067}} end={{x:0.750,y:0.933}} style={StyleSheet.absoluteFill}/><Text style={{"color":"rgb(255, 255, 255)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{"View incoming requests"}</Text></Pressable></View></View></View>
   );
 }

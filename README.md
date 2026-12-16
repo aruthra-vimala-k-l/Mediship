@@ -9,8 +9,15 @@ npm install
 npx expo start          # press w for web, or scan the QR code with Expo Go
 ```
 
+## Try the flow
+Web: open two tabs. Tab 1 is the customer (`/cart`, tap Broadcast request). Tab 2 is a pharmacy (`/pharmacy/request`, Accept, pick a hold, Confirm and hold). Back in tab 1 you get "Pharmacy found!", then pay and collect.
+On your own, a pretend pharmacy (Krishna Medicals) accepts after 7 seconds. Turn it off with `EXPO_PUBLIC_DEMO_PHARMACY=off`.
+Payment is simulated: tap Pay to succeed, long-press Pay to preview the failed-payment screen.
+Data is stored on the device for now (`src/backend.ts`), so two phones can't see each other until Supabase is connected.
+
 ## Status
 - All 23 wireframe screens are ported (customer flow, pharmacy flow, failure states).
-- Next: wire the flow (cart, timers, hold), then Supabase for the real broadcast and accept loop.
+- The broadcast, accept, 5-minute pay window, hold and pickup loop works end to end on the device.
+- Next: Supabase backend so a customer and a pharmacy on different phones can match.
 - `reference/` holds the earlier Next.js prototype of the matching loop.
 - `tools/wireframe-gen/` is the script that converted the wireframe HTML into React Native screens.

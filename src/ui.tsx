@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 export { LinearGradient } from 'expo-linear-gradient';
 
@@ -53,3 +53,46 @@ export function Check({ initial = false }: { initial?: boolean }) {
 }
 
 export const Fill = View;
+
+export function HoldChips({ value, onChange }: { value: number; onChange(v: number): void }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {[15, 30, 60].map((m) => {
+        const on = m === value;
+        return (
+          <Pressable key={m} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => onChange(m)} style={{ flex: 1, height: 48 }}>
+            <View style={{ flex: 1, borderRadius: 10, borderWidth: 1.5, borderColor: on ? '#143825' : 'rgb(221,229,221)', backgroundColor: on ? 'rgb(227,236,229)' : '#fff', alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: 'rgb(18,22,26)', fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>{m} min</Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function Stars({ value, onChange }: { value: number; onChange(v: number): void }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 6 }}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Pressable key={i} accessibilityLabel={`${i} star${i > 1 ? 's' : ''}`} onPress={() => onChange(i)}>
+          <Svg width={34} height={34} viewBox="0 0 24 24" fill={i <= value ? '#E87A3E' : '#d5dcd6'}>
+            <Path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9z" />
+          </Svg>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+export function EmptyState({ title, body, onBack }: { title: string; body: string; onBack(): void }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: 'rgb(246,248,245)', padding: 24, justifyContent: 'center', gap: 12 }}>
+      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 24, color: 'rgb(18,22,26)' }}>{title}</Text>
+      <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 14, color: 'rgb(85,97,90)' }}>{body}</Text>
+      <Pressable onPress={onBack} style={{ height: 48, borderRadius: 12, backgroundColor: '#143825', alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontFamily: 'Inter_700Bold', color: '#fff' }}>Back</Text>
+      </Pressable>
+    </View>
+  );
+}

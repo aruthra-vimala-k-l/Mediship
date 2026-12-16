@@ -1,18 +1,15 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Item, Req, backend } from './backend';
+import { Med, packLabel } from './catalog';
 
-const SEED: Item[] = [
-  { id: 'crocin', name: 'Crocin Advance 650mg', pack: 'Strip · MRP ₹80', unit: 'strip', mrp: 80, qty: 1 },
-  { id: 'electral', name: 'Electral ORS 21.8g', pack: 'ORS sachet', unit: 'sachet', mrp: 22, qty: 2 },
-];
 
 type Ctx = {
   name: string; setName(n: string): void;
   phone: string; setPhone(p: string): void;
   area: string; setArea(a: string): void;
   pharmacyName: string; setPharmacyName(n: string): void;
-  items: Item[]; setQty(id: string, qty: number): void; remove(id: string): void; resetCart(): void;
+  items: Item[]; addItem(m: Med): void; setQty(id: string, qty: number): void; remove(id: string): void; resetCart(): void;
   reqId?: string; setReqId(id?: string): void;
 };
 const C = createContext<Ctx>(null as never);
@@ -23,13 +20,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [phone, setPhone] = useState('');
   const [area, setArea] = useState('Anna Nagar, Chennai');
   const [pharmacyName, setPharmacyName] = useState('Krishna Medicals');
-  const [items, setItems] = useState<Item[]>(SEED);
+  const [items, setItems] = useState<Item[]>([]);
   const [reqId, setReqId] = useState<string | undefined>();
   const value = useMemo<Ctx>(() => ({
     name, setName, phone, setPhone, area, setArea, pharmacyName, setPharmacyName, items, reqId, setReqId,
     setQty: (id, qty) => setItems((a) => a.map((i) => (i.id === id ? { ...i, qty: Math.max(1, Math.min(20, qty)) } : i))),
     remove: (id) => setItems((a) => a.filter((i) => i.id !== id)),
-    resetCart: () => setItems(SEED),
+    resetCart: () => setItems([]),
+    addItem: (m) => setItems((a) => a.some((i) => i.id === m.id) ? a.map((i) => (i.id === m.id ? { ...i, qty: Math.min(20, i.qty + 1) } : i)) : [...a, { id: m.id, name: m.name, pack: packLabel(m), unit: m.unit, mrp: m.mrp, qty: 1 }]),
   }), [name, phone, area, pharmacyName, items, reqId]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

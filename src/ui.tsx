@@ -5,6 +5,14 @@ import { LinearGradient as LG } from 'expo-linear-gradient';
 const LinearGradient = LG;
 export { LinearGradient };
 
+// react-native-svg ignores the alpha inside rgba() stop colours (a transparent end becomes solid black),
+// so split it into stopColor + stopOpacity.
+function splitColor(c: string): { stopColor: string; stopOpacity: number } {
+  const m = c.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/);
+  if (!m) return { stopColor: c, stopOpacity: 1 };
+  return { stopColor: `rgb(${m[1]},${m[2]},${m[3]})`, stopOpacity: m[4] == null ? 1 : Number(m[4]) };
+}
+
 export function Radial({ stops }: { stops: { color: string; at: number }[] }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   return (
@@ -12,7 +20,7 @@ export function Radial({ stops }: { stops: { color: string; at: number }[] }) {
       <Defs>
         <RadialGradient id={id} cx="50%" cy="50%" r="50%">
           {stops.map((s, i) => (
-            <Stop key={i} offset={s.at} stopColor={s.color} stopOpacity={1} />
+            <Stop key={i} offset={s.at} {...splitColor(s.color)} />
           ))}
         </RadialGradient>
       </Defs>

@@ -1,7 +1,9 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-export { LinearGradient } from 'expo-linear-gradient';
+import { LinearGradient as LG } from 'expo-linear-gradient';
+const LinearGradient = LG;
+export { LinearGradient };
 
 export function Radial({ stops }: { stops: { color: string; at: number }[] }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -187,5 +189,86 @@ function ConfettiPiece({ p, i, cx, cy }: { p: Piece; i: number; cx: number; cy: 
         ],
       }}
     />
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// OTP entry: six boxes in one row, auto-advance, backspace goes back, no skipping, paste fills all.
+export function OtpBoxes({ value, onChange, length = 6 }: { value: string; onChange(v: string): void; length?: number }) {
+  const refs = React.useRef<Array<any>>([]);
+  const focusAt = (i: number) => refs.current[Math.max(0, Math.min(length - 1, i))]?.focus();
+  const digits = Array.from({ length }, (_, i) => value[i] ?? '');
+  // Entry is sequential: whatever is typed or pasted is appended, so a slow focus change can't lose digits.
+  const set = (text: string, d: string) => {
+    const clean = (text.length === 2 && d ? text.slice(-1) : text).replace(/\D/g, '');
+    if (!clean) return;
+    const next = (value + clean).slice(0, length);
+    onChange(next);
+    focusAt(next.length >= length ? length - 1 : next.length);
+  };
+  return (
+    <View style={{ marginBottom: 16, flexDirection: 'row', flexWrap: 'nowrap', gap: 8 }}>
+      {digits.map((d, i) => {
+        const active = i === Math.min(value.length, length - 1);
+        return (
+          <TextInput
+            key={i}
+            ref={(r) => { refs.current[i] = r; }}
+            value={d}
+            accessibilityLabel={`Digit ${i + 1}`}
+            keyboardType="number-pad"
+            textContentType="oneTimeCode"
+            autoComplete={i === 0 ? 'sms-otp' : 'off'}
+            maxLength={i === 0 ? length : 2}
+            selectTextOnFocus
+            autoFocus={i === 0}
+            onFocus={() => { if (i > value.length) focusAt(value.length); }}
+            onChangeText={(t) => set(t, d)}
+            onKeyPress={(e) => {
+              if (e.nativeEvent.key === 'Backspace') {
+                if (d) onChange(value.slice(0, i) + value.slice(i + 1));
+                else if (i > 0) { onChange(value.slice(0, i - 1) + value.slice(i)); focusAt(i - 1); }
+              }
+            }}
+            style={{
+              flex: 1, minWidth: 0, height: 56, borderRadius: 10, borderWidth: 1.5,
+              borderColor: active ? 'rgb(20,56,37)' : 'rgb(221,229,221)', backgroundColor: '#fff',
+              color: 'rgb(18,22,26)', fontFamily: 'Inter_600SemiBold', fontSize: 22, textAlign: 'center',
+              ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null),
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Shared pieces for hand-built screens (picker, offers, prescription, chat).
+export function ScreenHeader({ title, sub, onBack, children }: { title: string; sub?: string; onBack?(): void; children?: React.ReactNode }) {
+  return (
+    <View style={{ paddingTop: 36, paddingHorizontal: 16, paddingBottom: 18, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden', gap: 8 }}>
+      <LinearGradient colors={['rgb(36,112,72)', 'rgb(20,56,37)', 'rgb(10,31,20)']} locations={[0, 0.52, 1]} start={{ x: 0.37, y: 0.02 }} end={{ x: 0.63, y: 0.98 }} style={StyleSheet.absoluteFill} />
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Pressable accessibilityLabel="Back" onPress={onBack} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -8, opacity: onBack ? 1 : 0 }}>
+          <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><Path d="M15 6l-6 6 6 6M9 12h11" /></Svg>
+        </Pressable>
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={{ color: '#fff', fontFamily: 'BricolageGrotesque_700Bold', fontSize: 17, letterSpacing: -0.34 }}>{title}</Text>
+          {sub ? <Text style={{ color: 'rgb(207,224,212)', fontFamily: 'Inter_400Regular', fontSize: 12, marginTop: 2 }}>{sub}</Text> : null}
+        </View>
+        <View style={{ width: 44 }} />
+      </View>
+      {children}
+    </View>
+  );
+}
+
+export function PrimaryButton({ label, onPress, disabled, ghost }: { label: string; onPress(): void; disabled?: boolean; ghost?: boolean }) {
+  return (
+    <Pressable onPress={disabled ? undefined : onPress} accessibilityRole="button" style={{ height: 52, borderRadius: 10, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.5 : 1, borderWidth: ghost ? 1.5 : 0, borderColor: 'rgb(20,56,37)' }}>
+      {!ghost && <LinearGradient colors={['#ffab66', '#e87a3e', '#d85f26']} locations={[0, 0.55, 1]} start={{ x: 0.15, y: 0.15 }} end={{ x: 0.85, y: 0.85 }} style={StyleSheet.absoluteFill} />}
+      <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 16, color: ghost ? 'rgb(20,56,37)' : 'rgb(18,22,26)' }}>{label}</Text>
+    </Pressable>
   );
 }

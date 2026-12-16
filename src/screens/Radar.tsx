@@ -13,8 +13,9 @@ export default function RadarScreen() {
   const { req, now } = useMyRequest();
   useEffect(() => {
     if (req?.status === 'held') router.replace('/match');
+    else if (req?.status === 'open' && req.respondedCount > 0) router.replace('/offers');
     else if (req?.status === 'unmatched') router.replace('/nomatch');
-  }, [req?.status]);
+  }, [req?.status, req?.respondedCount]);
   return (
 <View style={{"overflow":"hidden","flexDirection":"column","flex":1}}><LinearGradient pointerEvents="none" colors={["rgb(36, 112, 72)","rgb(20, 56, 37)","rgb(10, 31, 20)"]} locations={[0,0.52,1]} start={{x:0.371,y:0.017}} end={{x:0.629,y:0.983}} style={StyleSheet.absoluteFill}/><View style={{"flexGrow":1,"overflow":"hidden"}}><View style={{"left":-125,"top":-38,"position":"absolute","pointerEvents":"none"}}><Svg width="640" height="640" viewBox="0 0 640 640" fill="none" style={{position:"relative"}}><Circle cx="320" cy="320" r="318" stroke="#8fdcae" strokeWidth="1.5" opacity="0.25"/><Circle cx="320" cy="320" r="244" stroke="#8fdcae" strokeWidth="1.5" opacity="0.35"/><Circle cx="320" cy="320" r="170" stroke="#8fdcae" strokeWidth="1.5" opacity="0.45"/><Circle cx="320" cy="320" r="103" stroke="#8fdcae" strokeWidth="1.5" opacity="0.6"/></Svg></View>
 <View style={{"left":25,"top":112,"position":"absolute","pointerEvents":"none"}}><Svg width="340" height="340" viewBox="0 0 340 340" fill="none" style={{position:"relative"}}><Circle cx="170" cy="170" r="168" stroke="#8fdcae" strokeWidth="1.5" opacity="0.25"/><Circle cx="170" cy="170" r="128" stroke="#8fdcae" strokeWidth="1.5" opacity="0.35"/><Circle cx="170" cy="170" r="89" stroke="#8fdcae" strokeWidth="1.5" opacity="0.45"/><Circle cx="170" cy="170" r="54" stroke="#8fdcae" strokeWidth="1.5" opacity="0.6"/></Svg></View>

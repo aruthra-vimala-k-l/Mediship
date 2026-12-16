@@ -5,14 +5,16 @@ import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from '../ui';
 import { useGo } from '../nav';
 import { useRouter } from 'expo-router';
-import { mmss, useMyRequest } from '../state';
-import { PLATFORM_FEE, backend } from '../backend';
+import { mmss, useApp, useMyRequest } from '../state';
+import { PLATFORM_FEE, DELIVERY_FEE, Fulfilment, backend } from '../backend';
 
 export default function CheckoutScreen() {
   const go = useGo();
   const router = useRouter();
   const { req, now } = useMyRequest();
-  const grand = (req?.total ?? 0) + PLATFORM_FEE;
+  const { area } = useApp();
+  const grand = (req?.total ?? 0) + PLATFORM_FEE + (req?.deliveryFee ?? 0);
+  const choose = (f: Fulfilment) => { if (req && req.fulfilment !== f) void backend.setFulfilment(req.id, f); };
   useEffect(() => {
     if (req?.status === 'expired') router.replace('/hold-expired');
   }, [req?.status]);
@@ -32,7 +34,8 @@ export default function CheckoutScreen() {
 <View style={{"paddingTop":10,"paddingRight":20,"paddingBottom":28,"paddingLeft":20,"flexGrow":1,"flexDirection":"column","rowGap":14,"columnGap":14}}><Text style={{"paddingTop":12,"paddingRight":14,"paddingBottom":12,"paddingLeft":14,"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"backgroundColor":"rgb(251, 233, 221)","color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":13}}>{`Your stock is held for ${mmss((req?.payByAt ?? now) - now)}`}</Text>
 <View style={{"paddingTop":14,"paddingRight":14,"paddingBottom":14,"paddingLeft":14,"borderTopLeftRadius":12,"borderTopRightRadius":12,"borderBottomRightRadius":12,"borderBottomLeftRadius":12,"borderTopWidth":1,"borderTopColor":"rgb(221, 229, 221)","borderStyle":"solid","borderRightWidth":1,"borderRightColor":"rgb(221, 229, 221)","borderBottomWidth":1,"borderBottomColor":"rgb(221, 229, 221)","borderLeftWidth":1,"borderLeftColor":"rgb(221, 229, 221)","flexDirection":"row","alignItems":"center","rowGap":12,"columnGap":12,"backgroundColor":"rgb(255, 255, 255)"}}><Svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#143825" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-5h4v5"/></Svg>
 <View style={{"flexDirection":"column","rowGap":4,"columnGap":4}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":15}}>{req?.pharmacy ?? ""}</Text>
-<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{"Pickup · 1.2 km · 15 min walk"}</Text></View></View>
+<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{req?.fulfilment === "delivery" ? `Delivery to ${area} · ${req?.pharmacyDistanceKm ?? 1.2} km away` : `Pickup · ${req?.pharmacyDistanceKm ?? 1.2} km · ${Math.round((req?.pharmacyDistanceKm ?? 1.2) * 12)} min walk`}</Text></View></View>
+<View style={{flexDirection:"row",gap:10}}><Pressable onPress={() => choose("pickup")} accessibilityRole="radio" style={{flex:1,padding:12,borderRadius:12,borderWidth:1.5,borderColor:req?.fulfilment==="pickup"?"rgb(20, 56, 37)":"rgb(221, 229, 221)",backgroundColor:req?.fulfilment==="pickup"?"rgb(233, 239, 232)":"#fff",gap:2}}><Text style={{fontFamily:"Inter_700Bold",fontSize:14,color:"rgb(18, 22, 26)"}}>{"I will collect"}</Text><Text style={{fontFamily:"Inter_400Regular",fontSize:12,color:"rgb(85, 97, 90)"}}>{"Free, at the pharmacy"}</Text></Pressable><Pressable onPress={() => choose("delivery")} accessibilityRole="radio" style={{flex:1,padding:12,borderRadius:12,borderWidth:1.5,borderColor:req?.fulfilment==="delivery"?"rgb(20, 56, 37)":"rgb(221, 229, 221)",backgroundColor:req?.fulfilment==="delivery"?"rgb(233, 239, 232)":"#fff",gap:2}}><Text style={{fontFamily:"Inter_700Bold",fontSize:14,color:"rgb(18, 22, 26)"}}>{"Delivery partner"}</Text><Text style={{fontFamily:"Inter_400Regular",fontSize:12,color:"rgb(85, 97, 90)"}}>{`+₹${DELIVERY_FEE} partner fee`}</Text></Pressable></View>
 <Text style={{"marginTop":8,"color":"rgb(18, 22, 26)","fontFamily":"BricolageGrotesque_700Bold","fontSize":16,"letterSpacing":-0.32}}>{"Bill details"}</Text>
 {(req?.items ?? []).map((it) => (
 <React.Fragment key={it.id}>
@@ -43,6 +46,7 @@ export default function CheckoutScreen() {
 <View style={{"flexDirection":"column","rowGap":4,"columnGap":4}}><View style={{"flexDirection":"row","justifyContent":"space-between","rowGap":12,"columnGap":12}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":14}}>{"MediShip platform fee"}</Text>
 <Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":14}}>{`₹${PLATFORM_FEE.toFixed(2)}`}</Text></View>
 <Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{"Covers pharmacy matching and stock hold"}</Text></View>
+{req?.fulfilment === "delivery" ? <View style={{flexDirection:"row",justifyContent:"space-between"}}><Text style={{color:"rgb(18, 22, 26)",fontFamily:"Inter_400Regular",fontSize:14}}>{"Delivery partner fee"}</Text><Text style={{color:"rgb(18, 22, 26)",fontFamily:"Inter_400Regular",fontSize:14}}>{`₹${req.deliveryFee.toFixed(2)}`}</Text></View> : null}
 <View style={{"height":1,"backgroundColor":"rgb(221, 229, 221)"}}></View>
 <View style={{"flexDirection":"row","justifyContent":"space-between"}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":18}}>{"Total"}</Text>
 <Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":18}}>{`₹${grand.toFixed(2)}`}</Text></View>

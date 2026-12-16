@@ -15,7 +15,7 @@ export default function HoldExpiredScreen() {
   const { req } = useMyRequest();
   const again = async () => {
     if (!req) return router.replace('/cart');
-    const r = await backend.create({ items: req.items, area: req.area, hasRx: req.hasRx });
+    const r = await backend.create({ items: req.items, area: req.area, hasRx: req.hasRx, rxImage: req.rxImage });
     setReqId(r.id);
     router.replace('/radar');
   };

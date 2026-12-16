@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Item, Req, backend } from './backend';
+import { Item, Msg, Offer, Req, backend } from './backend';
 import { Med, packLabel } from './catalog';
 
 
@@ -11,6 +11,7 @@ type Ctx = {
   pharmacyName: string; setPharmacyName(n: string): void;
   items: Item[]; addItem(m: Med): void; setQty(id: string, qty: number): void; remove(id: string): void; resetCart(): void;
   reqId?: string; setReqId(id?: string): void;
+  rx?: string; setRx(v?: string): void; // prescription photo (base64 JPEG), optional
 };
 const C = createContext<Ctx>(null as never);
 export const useApp = () => useContext(C);
@@ -22,13 +23,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [pharmacyName, setPharmacyName] = useState('Krishna Medicals');
   const [items, setItems] = useState<Item[]>([]);
   const [reqId, setReqId] = useState<string | undefined>();
+  const [rx, setRx] = useState<string | undefined>();
   const value = useMemo<Ctx>(() => ({
-    name, setName, phone, setPhone, area, setArea, pharmacyName, setPharmacyName, items, reqId, setReqId,
+    name, setName, phone, setPhone, area, setArea, pharmacyName, setPharmacyName, items, reqId, setReqId, rx, setRx,
     setQty: (id, qty) => setItems((a) => a.map((i) => (i.id === id ? { ...i, qty: Math.max(1, Math.min(20, qty)) } : i))),
     remove: (id) => setItems((a) => a.filter((i) => i.id !== id)),
-    resetCart: () => setItems([]),
+    resetCart: () => { setItems([]); setRx(undefined); },
     addItem: (m) => setItems((a) => a.some((i) => i.id === m.id) ? a.map((i) => (i.id === m.id ? { ...i, qty: Math.min(20, i.qty + 1) } : i)) : [...a, { id: m.id, name: m.name, pack: packLabel(m), unit: m.unit, mrp: m.mrp, qty: 1 }]),
-  }), [name, phone, area, pharmacyName, items, reqId]);
+  }), [name, phone, area, pharmacyName, items, reqId, rx]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 
@@ -66,12 +68,15 @@ export function useMyRequest() {
 }
 
 // Open requests (pharmacy side) polled every second.
+// Requests this device's pharmacy has already responded to (hidden from its incoming list).
+export const offered = new Set<string>();
+
 export function useOpenRequests() {
   const [list, setList] = useState<Req[]>([]);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     let alive = true;
-    const pull = () => backend.listOpen().then((r) => alive && setList(r));
+    const pull = () => backend.listOpen().then((r) => alive && setList(r.filter((q) => !offered.has(q.id))));
     pull();
     const off = backend.subscribe(pull);
     const tick = setInterval(() => setNow(Date.now()), 1000);
@@ -95,3 +100,19 @@ export function useHeld(pharmacy: string) {
   }, [pharmacy]);
   return { list, now };
 }
+
+function useLive<T>(load: () => Promise<T>, initial: T, deps: unknown[]) {
+  const [v, setV] = useState<T>(initial);
+  useEffect(() => {
+    let alive = true;
+    const pull = () => load().then((r) => alive && setV(r));
+    pull();
+    const off = backend.subscribe(pull);
+    const poll = setInterval(pull, 3000);
+    return () => { alive = false; off(); clearInterval(poll); };
+  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+  return v;
+}
+
+export const useOffers = (id?: string) => useLive<Offer[]>(() => (id ? backend.listOffers(id) : Promise.resolve([])), [], [id]);
+export const useMessages = (id?: string) => useLive<Msg[]>(() => (id ? backend.messages(id) : Promise.resolve([])), [], [id]);

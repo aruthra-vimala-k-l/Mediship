@@ -6,18 +6,15 @@ import { LinearGradient } from '../ui';
 import { useGo } from '../nav';
 import { useRouter } from 'expo-router';
 import { useApp } from '../state';
-import { backend } from '../backend';
 
 export default function CartScreen() {
   const go = useGo();
   const router = useRouter();
-  const { items, setQty, remove, area, setReqId } = useApp();
+  const { items, setQty, remove, rx } = useApp();
   const total = items.reduce((n, i) => n + i.mrp * i.qty, 0);
   const onBroadcast = async () => {
     if (!items.length) return;
-    const r = await backend.create({ items, area, hasRx: true });
-    setReqId(r.id);
-    router.push('/radar');
+    router.push('/prescription');
   };
   return (
 <View style={{"overflow":"hidden","flexDirection":"column","backgroundColor":"rgb(246, 248, 245)","flex":1}}><View style={{"paddingTop":36,"paddingRight":14,"paddingLeft":14,"borderBottomRightRadius":26,"borderBottomLeftRadius":26,"height":96,"flexShrink":0,"flexDirection":"row","alignItems":"center","rowGap":8,"columnGap":8,"boxShadow":"rgba(20, 56, 37, 0.28) 0px 8px 20px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(34, 99, 63)","rgb(20, 56, 37)","rgb(13, 38, 24)"]} locations={[0,0.6,1]} start={{x:0.250,y:0.067}} end={{x:0.750,y:0.933}} style={StyleSheet.absoluteFill}/><Pressable onPress={() => go("Home.dc.html")} accessibilityLabel="Back" accessibilityRole="button" style={{"width":44,"height":44,"flexDirection":"row","alignItems":"center","justifyContent":"center"}}><Svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Path d="M19 12H5M11 6l-6 6 6 6"/></Svg></Pressable>
@@ -43,7 +40,7 @@ export default function CartScreen() {
 <Pressable onPress={() => router.push('/search')} accessibilityRole="button" style={{"borderTopLeftRadius":12,"borderTopRightRadius":12,"borderBottomRightRadius":12,"borderBottomLeftRadius":12,"borderTopWidth":1.5,"borderTopColor":"rgb(20, 56, 37)","borderStyle":"dashed","borderRightWidth":1.5,"borderRightColor":"rgb(20, 56, 37)","borderBottomWidth":1.5,"borderBottomColor":"rgb(20, 56, 37)","borderLeftWidth":1.5,"borderLeftColor":"rgb(20, 56, 37)","height":46,"flexDirection":"row","alignItems":"center","justifyContent":"center","rowGap":8,"columnGap":8}}><Svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#143825" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Path d="M12 5v14M5 12h14"/></Svg>
 <Text style={{"color":"rgb(20, 56, 37)","fontFamily":"Inter_600SemiBold","fontSize":14}}>{items.length ? "Add another medicine" : "Add a medicine"}</Text></Pressable>
 <View style={{"height":60,"flexDirection":"row","alignItems":"center","rowGap":12,"columnGap":12}}><Svg width="40" height="48" viewBox="0 0 84 96" style={{position:"relative"}}><Rect width="84" height="96" rx="8" fill="#8b7560"/><Path d="M14 8h56v80H14z" fill="#f7f5ef"/><Path d="M22 34h40M22 44h34M22 54h38M22 64h26" stroke="#9aa0a6" strokeWidth="3"/></Svg>
-<Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":13}}>{"Prescription attached"}</Text></View>
+<Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":13}}>{rx ? "Prescription attached" : "Prescription step comes next"}</Text></View>
 <Pressable onPress={() => go("Location.dc.html")} accessibilityRole="button" style={{"paddingRight":14,"paddingLeft":14,"borderTopLeftRadius":12,"borderTopRightRadius":12,"borderBottomRightRadius":12,"borderBottomLeftRadius":12,"borderTopWidth":1,"borderTopColor":"rgb(221, 229, 221)","borderStyle":"solid","borderRightWidth":1,"borderRightColor":"rgb(221, 229, 221)","borderBottomWidth":1,"borderBottomColor":"rgb(221, 229, 221)","borderLeftWidth":1,"borderLeftColor":"rgb(221, 229, 221)","height":52,"flexDirection":"row","alignItems":"center","rowGap":12,"columnGap":12,"backgroundColor":"rgb(255, 255, 255)"}}><Svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#55615a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><Circle cx="12" cy="10" r="2.5"/></Svg>
 <Text style={{"flexGrow":1,"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":14}}>{"Pickup at pharmacy"}</Text>
 <Svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#55615a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Path d="M9 6l6 6-6 6"/></Svg></Pressable>

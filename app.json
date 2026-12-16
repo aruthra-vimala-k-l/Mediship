@@ -16,7 +16,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "edgeToEdgeEnabled": true
     },
     "web": {
       "bundler": "metro",
@@ -24,7 +25,20 @@
     },
     "scheme": "mediship",
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "MediShip uses your location to find pharmacies near you."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Attach your prescription photo.",
+          "cameraPermission": "Take a photo of your prescription."
+        }
+      ]
     ]
   }
 }

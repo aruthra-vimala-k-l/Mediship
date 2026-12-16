@@ -1,6 +1,6 @@
 // Hand-written (not in the original wireframes): medicine search and picker, in the same visual style.
 import React, { useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -100,7 +100,7 @@ export default function SearchScreen() {
         </View>
         <View style={{ height: 52, borderRadius: 16, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 }}>
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#55615a" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx="11" cy="11" r="7" /><Path d="M20 20l-4-4" /></Svg>
-          <TextInput value={q} onChangeText={setQ} placeholder="Search medicine or category" placeholderTextColor="#8a948d" accessibilityLabel="Search medicine" autoFocus={!params.cat}
+          <TextInput value={q} onChangeText={setQ} returnKeyType="search" enterKeyHint="search" onSubmitEditing={() => Keyboard.dismiss()} placeholder="Search medicine or category" placeholderTextColor="#8a948d" accessibilityLabel="Search medicine" autoFocus={!params.cat}
             style={{ flex: 1, fontFamily: 'Inter_400Regular', fontSize: 15, color: INK, outlineStyle: 'none' } as any} />
           {!!q && <Pressable accessibilityLabel="Clear" onPress={() => setQ('')}><Text style={{ color: MUTED, fontSize: 18 }}>×</Text></Pressable>}
         </View>

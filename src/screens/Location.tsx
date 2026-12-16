@@ -4,17 +4,44 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { LinearGradient } from '../ui';
 import { useGo } from '../nav';
+import { useApp } from '../state';
+import MapPicker, { Picked } from '../MapPicker';
+import * as ExpoLocation from 'expo-location';
 
 export default function LocationScreen() {
   const go = useGo();
+  const { area, setArea } = useApp();
+  const [target, setTarget] = React.useState<Picked | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const geo = React.useRef(0);
+  const onMove = React.useCallback(async (p: Picked) => {
+    const id = ++geo.current;
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&lat=${p.lat}&lon=${p.lng}`);
+      const j = await r.json();
+      if (id !== geo.current) return;
+      const a = j.address || {};
+      const line = [a.suburb || a.neighbourhood || a.road, a.city || a.town || a.state_district].filter(Boolean).join(', ');
+      if (line) setArea(line);
+    } catch {}
+  }, [setArea]);
+  const locate = async () => {
+    setBusy(true);
+    try {
+      const perm = await ExpoLocation.requestForegroundPermissionsAsync();
+      if (perm.status !== 'granted') return;
+      const pos = await ExpoLocation.getCurrentPositionAsync({});
+      setTarget({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+    } catch {} finally { setBusy(false); }
+  };
   return (
 <View style={{"overflow":"hidden","flexDirection":"column","backgroundColor":"rgb(246, 248, 245)","flex":1}}><View style={{"paddingTop":36,"paddingRight":14,"paddingLeft":14,"borderBottomRightRadius":26,"borderBottomLeftRadius":26,"height":96,"flexShrink":0,"flexDirection":"row","alignItems":"center","rowGap":8,"columnGap":8,"boxShadow":"rgba(20, 56, 37, 0.28) 0px 8px 20px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(34, 99, 63)","rgb(20, 56, 37)","rgb(13, 38, 24)"]} locations={[0,0.6,1]} start={{x:0.250,y:0.067}} end={{x:0.750,y:0.933}} style={StyleSheet.absoluteFill}/><Pressable onPress={() => go("Verified.dc.html")} accessibilityLabel="Back" accessibilityRole="button" style={{"width":44,"height":44,"flexDirection":"row","alignItems":"center","justifyContent":"center"}}><Svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Path d="M19 12H5M11 6l-6 6 6 6"/></Svg></Pressable>
 <Text style={{"flexGrow":1,"color":"rgb(255, 255, 255)","fontFamily":"BricolageGrotesque_700Bold","fontSize":17,"textAlign":"center","letterSpacing":-0.34}}>{"Set Location"}</Text>
 <View style={{"width":44}}></View></View>
-<View style={{"backgroundColor":"rgb(234, 239, 232)"}}><Svg width="390" height="420" viewBox="0 0 390 420" style={{position:"relative",backgroundColor:"rgb(234, 239, 232)"}}><G stroke="#ffffff" strokeWidth="7" fill="none"><Path d="M0 30 L390 2"/><Path d="M0 76 L390 48"/><Path d="M0 122 L390 94"/><Path d="M0 168 L390 140"/><Path d="M0 214 L390 186"/><Path d="M0 260 L390 232"/><Path d="M0 306 L390 278"/><Path d="M0 352 L390 324"/><Path d="M0 398 L390 370"/><Path d="M0 444 L390 416"/><Path d="M10 0 L48 420"/><Path d="M72 0 L110 420"/><Path d="M134 0 L172 420"/><Path d="M196 0 L234 420"/><Path d="M258 0 L296 420"/><Path d="M320 0 L358 420"/><Path d="M382 0 L420 420"/></G><Path d="M0 294.0 C110 231.00000000000003 250 399.0 390 315.0" stroke="#d5e3dc" strokeWidth="14" fill="none"/><Path d="M195 230c-10-12-15-18-15-26a15 15 0 0 1 30 0c0 8-5 14-15 26z" fill="#12161A"/><Circle cx="195" cy="204" r="5.5" fill="#ffffff"/></Svg></View>
-<View style={{"paddingTop":24,"paddingRight":24,"paddingBottom":32,"paddingLeft":24,"flexGrow":1,"flexDirection":"column","rowGap":14,"columnGap":14}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":14}}>{"Address"}</Text>
-<TextInput defaultValue="Anna Nagar, Chennai" placeholder="" placeholderTextColor="#8a948d" accessibilityLabel="Address" style={{"paddingRight":14,"paddingLeft":14,"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"borderTopWidth":1,"borderTopColor":"rgb(221, 229, 221)","borderStyle":"solid","borderRightWidth":1,"borderRightColor":"rgb(221, 229, 221)","borderBottomWidth":1,"borderBottomColor":"rgb(221, 229, 221)","borderLeftWidth":1,"borderLeftColor":"rgb(221, 229, 221)","height":50,"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":15,"outlineStyle":"none"} as any}/>
-<Text style={{"paddingTop":14,"paddingRight":14,"paddingBottom":14,"paddingLeft":14,"borderTopLeftRadius":12,"borderTopRightRadius":12,"borderBottomRightRadius":12,"borderBottomLeftRadius":12,"backgroundColor":"rgb(233, 239, 232)","color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":13}}>{"Pickup only: collect your order at the pharmacy."}</Text>
+<MapPicker initial={{ lat: 13.085, lng: 80.2101 }} target={target} onMove={onMove} height={380} />
+<View style={{"paddingTop":24,"paddingRight":24,"paddingBottom":32,"paddingLeft":24,"flexGrow":1,"flexDirection":"column","rowGap":14,"columnGap":14}}><View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":14}}>{"Address"}</Text><Pressable onPress={locate} accessibilityRole="button"><Text style={{color:"rgb(216, 95, 38)",fontFamily:"Inter_700Bold",fontSize:13}}>{busy ? "Locating..." : "Use my location"}</Text></Pressable></View>
+<TextInput value={area} onChangeText={setArea} placeholder="" placeholderTextColor="#8a948d" accessibilityLabel="Address" style={{"paddingRight":14,"paddingLeft":14,"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"borderTopWidth":1,"borderTopColor":"rgb(221, 229, 221)","borderStyle":"solid","borderRightWidth":1,"borderRightColor":"rgb(221, 229, 221)","borderBottomWidth":1,"borderBottomColor":"rgb(221, 229, 221)","borderLeftWidth":1,"borderLeftColor":"rgb(221, 229, 221)","height":50,"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":15,"outlineStyle":"none"} as any}/>
+<Text style={{"paddingTop":14,"paddingRight":14,"paddingBottom":14,"paddingLeft":14,"borderTopLeftRadius":12,"borderTopRightRadius":12,"borderBottomRightRadius":12,"borderBottomLeftRadius":12,"backgroundColor":"rgb(233, 239, 232)","color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":13}}>{"Drag the map to place the pin. We ask pharmacies near it."}</Text>
 <View style={{"marginTop":"auto","flexDirection":"column"}}><Pressable onPress={() => go("Home.dc.html")} accessibilityRole="button" style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","boxShadow":"rgba(20, 56, 37, 0.28) 0px 8px 18px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(34, 99, 63)","rgb(20, 56, 37)"]} locations={[0,1]} start={{x:0.250,y:0.067}} end={{x:0.750,y:0.933}} style={StyleSheet.absoluteFill}/><Text style={{"color":"rgb(255, 255, 255)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{"Next"}</Text></Pressable></View></View></View>
   );
 }

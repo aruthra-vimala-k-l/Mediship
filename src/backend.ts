@@ -146,7 +146,14 @@ type Row = {
   broadcast_ends_at: string; pay_by_at: string | null; hold_min: number | null; pickup_until: string | null;
 };
 const ms = (t: string | null) => (t ? new Date(t).getTime() : undefined);
-const toReq = (r: Row): Req => ({
+// Expiry is derived on the client from the timestamps, so polling needs one request, not two.
+const derive = (r: Req): Req => {
+  const now = Date.now();
+  if (r.status === 'open' && now > r.broadcastEndsAt) return { ...r, status: 'unmatched' };
+  if (r.status === 'held' && r.payByAt && now > r.payByAt) return { ...r, status: 'expired' };
+  return r;
+};
+const toReq = (r: Row): Req => derive({
   id: r.id, items: r.items, area: r.area, hasRx: r.has_rx, total: r.total, status: r.status,
   pharmacy: r.pharmacy ?? undefined, pharmacyDistanceKm: r.pharmacy_distance_km ?? undefined,
   respondedCount: r.responded_count, nearbyCount: r.nearby_count, createdAt: ms(r.created_at)!,
@@ -175,17 +182,14 @@ class SupabaseBackend implements Backend {
     return toReq(data as Row);
   }
   async get(id: string) {
-    await this.sweep();
     const { data } = await this.sb.from('mediship_requests').select().eq('id', id).maybeSingle();
     return data ? toReq(data as Row) : undefined;
   }
   async listOpen() {
-    await this.sweep();
-    const { data } = await this.sb.from('mediship_requests').select().eq('status', 'open').order('created_at', { ascending: false });
+    const { data } = await this.sb.from('mediship_requests').select().eq('status', 'open').gt('broadcast_ends_at', new Date().toISOString()).order('created_at', { ascending: false });
     return ((data ?? []) as Row[]).map(toReq);
   }
   async listHeld(pharmacy: string) {
-    await this.sweep();
     const { data } = await this.sb.from('mediship_requests').select().in('status', ['held', 'paid']).eq('pharmacy', pharmacy);
     return ((data ?? []) as Row[]).map(toReq);
   }

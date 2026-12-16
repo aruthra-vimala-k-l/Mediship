@@ -44,8 +44,9 @@ export function useRequest(id?: string) {
     const pull = () => backend.get(id).then((r) => alive && setReq(r ? { ...r } : r));
     pull();
     const off = backend.subscribe(pull);
-    const t = setInterval(() => { setNow(Date.now()); pull(); }, 1000);
-    return () => { alive = false; off(); clearInterval(t); };
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    const poll = setInterval(pull, 3000);
+    return () => { alive = false; off(); clearInterval(tick); clearInterval(poll); };
   }, [id]);
   return { req, now };
 }
@@ -75,8 +76,9 @@ export function useOpenRequests() {
     const pull = () => backend.listOpen().then((r) => alive && setList(r));
     pull();
     const off = backend.subscribe(pull);
-    const t = setInterval(() => { setNow(Date.now()); pull(); }, 1000);
-    return () => { alive = false; off(); clearInterval(t); };
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    const poll = setInterval(pull, 3000);
+    return () => { alive = false; off(); clearInterval(tick); clearInterval(poll); };
   }, []);
   return { list, now };
 }
@@ -89,8 +91,9 @@ export function useHeld(pharmacy: string) {
     const pull = () => backend.listHeld(pharmacy).then((r) => alive && setList(r));
     pull();
     const off = backend.subscribe(pull);
-    const t = setInterval(() => { setNow(Date.now()); pull(); }, 1000);
-    return () => { alive = false; off(); clearInterval(t); };
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    const poll = setInterval(pull, 3000);
+    return () => { alive = false; off(); clearInterval(tick); clearInterval(poll); };
   }, [pharmacy]);
   return { list, now };
 }

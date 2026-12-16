@@ -1,0 +1,3 @@
+-- Applied to project MediShip on 2026-12-16 via the Supabase connector. See src/backend.ts for the client.
+-- (table mediship_requests + RPCs mediship_sweep / confirm_hold / reject_rx / pay / collect / cancel,
+--  realtime enabled, RLS: public read and insert-only-open, all other changes through the RPCs.)

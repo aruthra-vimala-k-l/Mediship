@@ -2,6 +2,7 @@
 // LocalBackend keeps everything on the device (and syncs browser tabs), so the app works with no setup.
 // A Supabase backend plugs into the same interface (see ./supabase.ts once the project exists).
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 export type Item = { id: string; name: string; pack: string; unit: string; mrp: number; qty: number };
 export type Status = 'open' | 'held' | 'paid' | 'collected' | 'expired' | 'unmatched' | 'rx_rejected' | 'cancelled';
@@ -132,4 +133,71 @@ class LocalBackend implements Backend {
   subscribe(cb: () => void) { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; }
 }
 
-export const backend: Backend = new LocalBackend();
+// ---------------------------------------------------------------------------------------------
+// Supabase: lets a customer and a pharmacy on different phones match. The URL and publishable key are
+// public by design (row-level security guards the data). Override with EXPO_PUBLIC_SUPABASE_URL / _KEY,
+// or set EXPO_PUBLIC_BACKEND=local to stay on-device.
+const SB_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://mmlkaxmerxbalxxreesw.supabase.co';
+const SB_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? 'sb_publishable_zex7tJySiCKdFgHfnnnilw_iDoGkLXM';
+
+type Row = {
+  id: string; items: Item[]; area: string; has_rx: boolean; total: number; status: Status; pharmacy: string | null;
+  pharmacy_distance_km: number | null; responded_count: number; nearby_count: number; created_at: string;
+  broadcast_ends_at: string; pay_by_at: string | null; hold_min: number | null; pickup_until: string | null;
+};
+const ms = (t: string | null) => (t ? new Date(t).getTime() : undefined);
+const toReq = (r: Row): Req => ({
+  id: r.id, items: r.items, area: r.area, hasRx: r.has_rx, total: r.total, status: r.status,
+  pharmacy: r.pharmacy ?? undefined, pharmacyDistanceKm: r.pharmacy_distance_km ?? undefined,
+  respondedCount: r.responded_count, nearbyCount: r.nearby_count, createdAt: ms(r.created_at)!,
+  broadcastEndsAt: ms(r.broadcast_ends_at)!, payByAt: ms(r.pay_by_at), holdMin: r.hold_min ?? undefined,
+  pickupUntil: ms(r.pickup_until),
+});
+
+class SupabaseBackend implements Backend {
+  private sb: SupabaseClient = createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  private listeners = new Set<() => void>();
+  constructor() {
+    this.sb.channel('mediship-requests').on('postgres_changes', { event: '*', schema: 'public', table: 'mediship_requests' }, () => this.emit()).subscribe();
+  }
+  private emit() { this.listeners.forEach((l) => l()); }
+  private async sweep() { await this.sb.rpc('mediship_sweep'); }
+  async create(input: { items: Item[]; area: string; hasRx: boolean }) {
+    const now = Date.now();
+    const row = {
+      id: Math.random().toString(36).slice(2, 8), items: input.items, area: input.area, has_rx: input.hasRx,
+      total: input.items.reduce((s, i) => s + i.mrp * i.qty, 0), status: 'open', nearby_count: 18,
+      broadcast_ends_at: new Date(now + BROADCAST_SECONDS * 1000).toISOString(),
+    };
+    const { data, error } = await this.sb.from('mediship_requests').insert(row).select().single();
+    if (error) throw error;
+    if (process.env.EXPO_PUBLIC_DEMO_PHARMACY !== 'off') setTimeout(() => { void this.confirmHold(row.id, 'Krishna Medicals', 30); }, 7000);
+    return toReq(data as Row);
+  }
+  async get(id: string) {
+    await this.sweep();
+    const { data } = await this.sb.from('mediship_requests').select().eq('id', id).maybeSingle();
+    return data ? toReq(data as Row) : undefined;
+  }
+  async listOpen() {
+    await this.sweep();
+    const { data } = await this.sb.from('mediship_requests').select().eq('status', 'open').order('created_at', { ascending: false });
+    return ((data ?? []) as Row[]).map(toReq);
+  }
+  async listHeld(pharmacy: string) {
+    await this.sweep();
+    const { data } = await this.sb.from('mediship_requests').select().in('status', ['held', 'paid']).eq('pharmacy', pharmacy);
+    return ((data ?? []) as Row[]).map(toReq);
+  }
+  private one(data: unknown) { const r = data as Row | null; return r && r.id ? toReq(r) : undefined; }
+  async confirmHold(id: string, pharmacy: string, holdMin: number) { const { data } = await this.sb.rpc('mediship_confirm_hold', { p_id: id, p_pharmacy: pharmacy, p_hold_min: holdMin }); return this.one(data); }
+  async rejectRx(id: string, pharmacy: string) { const { data } = await this.sb.rpc('mediship_reject_rx', { p_id: id, p_pharmacy: pharmacy }); return this.one(data); }
+  async decline(_id: string) {}
+  async pay(id: string) { const { data } = await this.sb.rpc('mediship_pay', { p_id: id }); return this.one(data); }
+  async collect(id: string) { await this.sb.rpc('mediship_collect', { p_id: id }); return this.get(id); }
+  async cancel(id: string) { await this.sb.rpc('mediship_cancel', { p_id: id }); }
+  async expireIfDue(id: string) { return this.get(id); }
+  subscribe(cb: () => void) { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; }
+}
+
+export const backend: Backend = process.env.EXPO_PUBLIC_BACKEND === 'local' ? new LocalBackend() : new SupabaseBackend();

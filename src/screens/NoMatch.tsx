@@ -15,7 +15,7 @@ export default function NoMatchScreen() {
   const { req } = useMyRequest();
   const again = async () => {
     if (!req) return router.replace('/cart');
-    const r = await backend.create({ items: req.items, area: req.area, hasRx: req.hasRx, rxImage: req.rxImage });
+    const r = await backend.create({ items: req.items, area: req.area, hasRx: req.hasRx, rxImage: req.rxImage, customerRef: req.customerRef });
     setReqId(r.id);
     router.replace('/radar');
   };

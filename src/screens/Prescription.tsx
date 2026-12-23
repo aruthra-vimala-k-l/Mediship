@@ -2,17 +2,19 @@ import React from 'react';
 import { Image, Platform, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { PrimaryButton, ScreenHeader } from '../ui';
+import { INK, MUTED, PrimaryButton, ScreenHeader } from '../ui';
 import { useApp } from '../state';
+import { useAuth } from '../auth';
 import { backend } from '../backend';
 
-const INK = 'rgb(18,22,26)';
-const MUTED = 'rgb(85,97,90)';
+
+
 
 // Step between cart and broadcast: attach a prescription photo (optional for OTC items).
 export default function PrescriptionScreen() {
   const router = useRouter();
-  const { items, area, rx, setRx, setReqId } = useApp();
+  const { items, area, rx, setRx, setReqId, refillId, setRefillId } = useApp();
+  const { account, advanceRefill } = useAuth();
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState('');
   const take = async (camera: boolean) => {
@@ -32,8 +34,9 @@ export default function PrescriptionScreen() {
     if (!items.length || busy) return;
     setBusy(true);
     try {
-      const r = await backend.create({ items, area, hasRx: !!rx, rxImage: rx });
+      const r = await backend.create({ items, area, hasRx: !!rx, rxImage: rx, customerRef: account?.ref });
       setReqId(r.id);
+      if (refillId) { advanceRefill(refillId); setRefillId(undefined); }
       router.replace('/radar');
     } finally { setBusy(false); }
   };

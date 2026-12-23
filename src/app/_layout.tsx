@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Redirect, Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
@@ -7,6 +7,7 @@ import React from 'react';
 import { Platform, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppProvider } from '../state';
+import { AuthProvider, useAuth } from '../auth';
 
 // Screens are designed on a 390pt-wide canvas. Every phone width (Galaxy S24 is ~360pt) scales that
 // canvas to fit, so nothing overflows or leaves gaps; height stretches to fill the real screen.
@@ -67,6 +68,17 @@ function Inner({ frameH, scale, children }: { frameH: number; scale: number; chi
   );
 }
 
+// Customer app: everything except the welcome, login, sign-up and OTP screens needs an account.
+const PUBLIC = new Set(['', 'login', 'signup', 'otp']);
+function Guard({ children }: { children: React.ReactNode }) {
+  const { ready, account } = useAuth();
+  const seg = useSegments();
+  if (IS_PHARMACY) return <>{children}</>;
+  if (!ready) return null;
+  if (!account && !PUBLIC.has(seg[0] ?? '')) return <Redirect href="/login" />;
+  return <>{children}</>;
+}
+
 export default function RootLayout() {
   const [loaded] = useFonts({
     Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold,
@@ -77,9 +89,13 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <Frame>
         <StatusBar style="light" />
-        <AppProvider>
-          <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
-        </AppProvider>
+        <AuthProvider>
+          <AppProvider>
+            <Guard>
+              <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
+            </Guard>
+          </AppProvider>
+        </AuthProvider>
       </Frame>
     </SafeAreaProvider>
   );

@@ -44,8 +44,12 @@ export function Conic() {
   );
 }
 
-export function Check({ initial = false }: { initial?: boolean }) {
-  const [on, setOn] = useState(initial);
+export const INK = 'rgb(18,22,26)', MUTED = 'rgb(85,97,90)', LINE = 'rgb(221,229,221)', GREEN = '#143825', ORANGE = 'rgb(216,95,38)';
+
+export function Check({ initial = false, value, onChange }: { initial?: boolean; value?: boolean; onChange?(v: boolean): void }) {
+  const [own, setOwn] = useState(initial);
+  const on = value ?? own;
+  const setOn = (fn: (v: boolean) => boolean) => { const n = fn(on); setOwn(n); onChange?.(n); };
   return (
     <Pressable
       accessibilityRole="checkbox"

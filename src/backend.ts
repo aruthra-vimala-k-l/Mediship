@@ -33,6 +33,7 @@ export type Req = {
   rxImage?: string; // small base64 JPEG; prototype only, moves to private storage with sign-in
   rating?: number;
   remarks?: string;
+  customerRef?: string; // opaque account id, set when the customer is signed in
 };
 
 export const PLATFORM_FEE = 15;
@@ -43,7 +44,8 @@ export const OFFER_WINDOW_MIN = 10;
 const DEMO = ['Krishna Medicals', 'Sri Balaji Pharmacy', 'Annai Medicals'];
 
 export interface Backend {
-  create(input: { items: Item[]; area: string; hasRx: boolean; rxImage?: string }): Promise<Req>;
+  create(input: { items: Item[]; area: string; hasRx: boolean; rxImage?: string; customerRef?: string }): Promise<Req>;
+  listMine(customerRef: string): Promise<Req[]>; // order history for a signed-in account, newest first
   get(id: string): Promise<Req | undefined>;
   listOpen(): Promise<Req[]>;
   listHeld(pharmacy: string): Promise<Req[]>; // held (awaiting payment) or paid (awaiting pickup)
@@ -111,7 +113,7 @@ class LocalBackend implements Backend {
       if (r.status === 'held' && r.payByAt && now > r.payByAt) r.status = 'expired';
     }
   }
-  async create(input: { items: Item[]; area: string; hasRx: boolean; rxImage?: string }) {
+  async create(input: { items: Item[]; area: string; hasRx: boolean; rxImage?: string; customerRef?: string }) {
     await this.ready;
     const now = Date.now();
     const r: Req = {
@@ -120,6 +122,7 @@ class LocalBackend implements Backend {
       area: input.area,
       hasRx: input.hasRx,
       rxImage: input.rxImage,
+      customerRef: input.customerRef,
       fulfilment: 'pickup',
       deliveryFee: 0,
       total: input.items.reduce((s, i) => s + i.mrp * i.qty, 0),
@@ -139,6 +142,7 @@ class LocalBackend implements Backend {
     return r;
   }
   async get(id: string) { await this.ready; this.sweep(); return this.reqs.get(id); }
+  async listMine(ref: string) { await this.ready; this.sweep(); return [...this.reqs.values()].filter((r) => r.customerRef === ref).sort((a, b) => b.createdAt - a.createdAt); }
   async listOpen() { await this.ready; this.sweep(); return [...this.reqs.values()].filter((r) => r.status === 'open').sort((a, b) => b.createdAt - a.createdAt); }
   async listHeld(pharmacy: string) { await this.ready; this.sweep(); return [...this.reqs.values()].filter((r) => (r.status === 'held' || r.status === 'paid') && r.pharmacy === pharmacy); }
   async makeOffer(id: string, pharmacy: string, holdMin: number) {
@@ -203,7 +207,7 @@ type Row = {
   id: string; items: Item[]; area: string; has_rx: boolean; total: number; status: Status; pharmacy: string | null;
   pharmacy_distance_km: number | null; responded_count: number; nearby_count: number; created_at: string;
   broadcast_ends_at: string; pay_by_at: string | null; hold_min: number | null; pickup_until: string | null;
-  fulfilment: Fulfilment; delivery_fee: number; delivery_partner: string | null; rx_image: string | null; rating: number | null; remarks: string | null;
+  fulfilment: Fulfilment; delivery_fee: number; delivery_partner: string | null; rx_image: string | null; rating: number | null; remarks: string | null; customer_ref?: string | null;
 };
 const ms = (t: string | null) => (t ? new Date(t).getTime() : undefined);
 // Expiry is derived on the client from the timestamps, so polling needs one request, not two.
@@ -219,7 +223,7 @@ const toReq = (r: Row): Req => derive({
   respondedCount: r.responded_count, nearbyCount: r.nearby_count, createdAt: ms(r.created_at)!,
   broadcastEndsAt: ms(r.broadcast_ends_at)!, payByAt: ms(r.pay_by_at), holdMin: r.hold_min ?? undefined,
   pickupUntil: ms(r.pickup_until), fulfilment: r.fulfilment, deliveryFee: r.delivery_fee,
-  deliveryPartner: r.delivery_partner ?? undefined, rxImage: r.rx_image ?? undefined, rating: r.rating ?? undefined, remarks: r.remarks ?? undefined,
+  deliveryPartner: r.delivery_partner ?? undefined, rxImage: r.rx_image ?? undefined, rating: r.rating ?? undefined, remarks: r.remarks ?? undefined, customerRef: r.customer_ref ?? undefined,
 });
 
 class SupabaseBackend implements Backend {
@@ -232,10 +236,10 @@ class SupabaseBackend implements Backend {
   }
   private emit() { this.listeners.forEach((l) => l()); }
   private async sweep() { await this.sb.rpc('mediship_sweep'); }
-  async create(input: { items: Item[]; area: string; hasRx: boolean; rxImage?: string }) {
+  async create(input: { items: Item[]; area: string; hasRx: boolean; rxImage?: string; customerRef?: string }) {
     const now = Date.now();
     const row = {
-      id: Math.random().toString(36).slice(2, 8), items: input.items, area: input.area, has_rx: input.hasRx, rx_image: input.rxImage ?? null,
+      id: Math.random().toString(36).slice(2, 8), items: input.items, area: input.area, has_rx: input.hasRx, rx_image: input.rxImage ?? null, customer_ref: input.customerRef ?? null,
       total: input.items.reduce((s, i) => s + i.mrp * i.qty, 0), status: 'open', nearby_count: 18,
       broadcast_ends_at: new Date(now + BROADCAST_SECONDS * 1000).toISOString(),
     };
@@ -247,6 +251,11 @@ class SupabaseBackend implements Backend {
   async get(id: string) {
     const { data } = await this.sb.from('mediship_requests').select().eq('id', id).maybeSingle();
     return data ? toReq(data as Row) : undefined;
+  }
+  async listMine(ref: string) {
+    const cols = 'id,items,area,has_rx,total,status,pharmacy,pharmacy_distance_km,responded_count,nearby_count,created_at,broadcast_ends_at,pay_by_at,hold_min,pickup_until,fulfilment,delivery_fee,delivery_partner,rating,remarks,customer_ref';
+    const { data } = await this.sb.from('mediship_requests').select(cols).eq('customer_ref', ref).order('created_at', { ascending: false }).limit(50);
+    return ((data ?? []) as unknown as Row[]).map(toReq);
   }
   async listOpen() {
     const { data } = await this.sb.from('mediship_requests').select().eq('status', 'open').gt('broadcast_ends_at', new Date().toISOString()).order('created_at', { ascending: false });

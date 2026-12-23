@@ -4,9 +4,26 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { Radial, Check, LinearGradient, AView } from '../ui';
 import { useGo } from '../nav';
+import { useRouter } from 'expo-router';
+import { cleanPhone, useAuth } from '../auth';
 
 export default function SignUpScreen() {
   const go = useGo();
+  const router = useRouter();
+  const { sendOtp } = useAuth();
+  const [name, setName] = React.useState('');
+  const [phone, setPhone] = React.useState('');
+  const [consent, setConsent] = React.useState({ personalisation: true, analytics: true, updates: true });
+  const [err, setErr] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const submit = async () => {
+    if (busy) return;
+    if (name.trim().length < 2) { setErr('Tell us your name.'); return; }
+    setBusy(true); setErr('');
+    const e = await sendOtp(phone, { name: name.trim(), consent });
+    setBusy(false);
+    if (e) setErr(e); else router.push('/otp');
+  };
   return (
 <View style={{"overflow":"hidden","flexDirection":"column","flex":1}}><LinearGradient pointerEvents="none" colors={["rgb(36, 112, 72)","rgb(20, 56, 37)","rgb(10, 31, 20)"]} locations={[0,0.52,1]} start={{x:0.371,y:0.017}} end={{x:0.629,y:0.983}} style={StyleSheet.absoluteFill}/><View style={{"marginBottom":-30,"height":286,"flexShrink":0,"overflow":"hidden","flexDirection":"column","alignItems":"center","justifyContent":"flex-end"}}><View style={{"left":-65,"top":-84,"position":"absolute","pointerEvents":"none"}}><Svg width="520" height="520" viewBox="0 0 520 520" fill="none" style={{position:"relative"}}><Circle cx="260" cy="260" r="258" stroke="#ffffff" strokeWidth="1.5" opacity="0.1"/><Circle cx="260" cy="260" r="198" stroke="#ffffff" strokeWidth="1.5" opacity="0.18"/><Circle cx="260" cy="260" r="138" stroke="#ffffff" strokeWidth="1.5" opacity="0.3"/><Circle cx="260" cy="260" r="83" stroke="#ffffff" strokeWidth="1.5" opacity="0.45"/></Svg></View>
 <AView anim="breathe" amp={8} dur={4200} style={{"borderTopLeftRadius":190,"borderTopRightRadius":190,"borderBottomRightRadius":190,"borderBottomLeftRadius":190,"width":380,"height":380,"left":130,"top":-150,"position":"absolute","pointerEvents":"none","overflow":"hidden"}}><Radial stops={[{"color":"rgba(232, 122, 62, 0.55)","at":0},{"color":"rgba(0,0,0,0)","at":0.7}]}/></AView>
@@ -15,17 +32,17 @@ export default function SignUpScreen() {
 <Text style={{"marginTop":6,"color":"rgb(207, 224, 212)","fontFamily":"Inter_400Regular","fontSize":14}}>{"Create your MediShip account"}</Text></View>
 <Pressable onPress={() => go("Login.dc.html")} accessibilityLabel="Back" accessibilityRole="button" style={{"borderTopLeftRadius":22,"borderTopRightRadius":22,"borderBottomRightRadius":22,"borderBottomLeftRadius":22,"width":44,"height":44,"left":14,"top":36,"position":"absolute","flexDirection":"row","alignItems":"center","justifyContent":"center","backgroundColor":"rgba(255, 255, 255, 0.14)"}}><Svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Path d="M19 12H5M11 6l-6 6 6 6"/></Svg></Pressable></View>
 <View style={{"paddingTop":26,"paddingRight":24,"paddingBottom":28,"paddingLeft":24,"borderTopLeftRadius":32,"borderTopRightRadius":32,"flexGrow":1,"flexDirection":"column","backgroundColor":"rgb(246, 248, 245)"}}><View style={{"flexDirection":"column","rowGap":10,"columnGap":10}}><View style={{"paddingRight":14,"paddingLeft":14,"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"borderTopWidth":1,"borderTopColor":"rgb(221, 229, 221)","borderStyle":"solid","borderRightWidth":1,"borderRightColor":"rgb(221, 229, 221)","borderBottomWidth":1,"borderBottomColor":"rgb(221, 229, 221)","borderLeftWidth":1,"borderLeftColor":"rgb(221, 229, 221)","height":50,"flexDirection":"row","alignItems":"center","rowGap":10,"columnGap":10,"backgroundColor":"rgb(255, 255, 255)"}}><Svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#55615a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Circle cx="12" cy="8" r="4"/><Path d="M4 21c0-5 4-7 8-7s8 2 8 7"/></Svg>
-<TextInput placeholder="User name" placeholderTextColor="#8a948d" accessibilityLabel="User name" style={{"minWidth":0,"flexGrow":1,"backgroundColor":"transparent","color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":15,"outlineStyle":"none"} as any}/></View>
+<TextInput value={name} onChangeText={(t) => { setName(t); setErr(""); }} placeholder="Your name" placeholderTextColor="#8a948d" accessibilityLabel="User name" style={{"minWidth":0,"flexGrow":1,"backgroundColor":"transparent","color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":15,"outlineStyle":"none"} as any}/></View>
 <View style={{"paddingRight":14,"paddingLeft":14,"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"borderTopWidth":1,"borderTopColor":"rgb(221, 229, 221)","borderStyle":"solid","borderRightWidth":1,"borderRightColor":"rgb(221, 229, 221)","borderBottomWidth":1,"borderBottomColor":"rgb(221, 229, 221)","borderLeftWidth":1,"borderLeftColor":"rgb(221, 229, 221)","height":50,"flexDirection":"row","alignItems":"center","rowGap":10,"columnGap":10,"backgroundColor":"rgb(255, 255, 255)"}}><Svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#55615a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Rect x="7" y="3" width="10" height="18" rx="2"/><Path d="M11 18h2"/></Svg>
-<TextInput placeholder="Enter mobile number" placeholderTextColor="#8a948d" accessibilityLabel="Mobile number" keyboardType="phone-pad" style={{"minWidth":0,"flexGrow":1,"backgroundColor":"transparent","color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":15,"outlineStyle":"none"} as any}/></View></View>
+<TextInput value={phone} onChangeText={(t) => { setPhone(cleanPhone(t)); setErr(""); }} maxLength={14} placeholder="Enter mobile number" placeholderTextColor="#8a948d" accessibilityLabel="Mobile number" keyboardType="phone-pad" style={{"minWidth":0,"flexGrow":1,"backgroundColor":"transparent","color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":15,"outlineStyle":"none"} as any}/></View></View>
 <Text style={{"marginTop":16,"marginBottom":4,"color":"rgb(18, 22, 26)","fontFamily":"BricolageGrotesque_700Bold","fontSize":16,"letterSpacing":-0.32}}>{"DPDP 2023 Consent"}</Text>
 <Text style={{"marginBottom":4,"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12,"lineHeight":17}}>{"These are optional. Choose how we may use your data; you can change this later."}</Text>
-<View style={{"height":44,"flexDirection":"row","alignItems":"center","rowGap":12,"columnGap":12}}><Check/>
+<View style={{"height":44,"flexDirection":"row","alignItems":"center","rowGap":12,"columnGap":12}}><Check value={consent.personalisation} onChange={(v) => setConsent((c) => ({ ...c, personalisation: v }))} />
 <Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":15}}>{"Personalisation"}</Text></View>
-<View style={{"height":44,"flexDirection":"row","alignItems":"center","rowGap":12,"columnGap":12}}><Check/>
+<View style={{"height":44,"flexDirection":"row","alignItems":"center","rowGap":12,"columnGap":12}}><Check value={consent.analytics} onChange={(v) => setConsent((c) => ({ ...c, analytics: v }))} />
 <Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":15}}>{"Analytics"}</Text></View>
-<View style={{"height":44,"flexDirection":"row","alignItems":"center","rowGap":12,"columnGap":12}}><Check/>
+<View style={{"height":44,"flexDirection":"row","alignItems":"center","rowGap":12,"columnGap":12}}><Check value={consent.updates} onChange={(v) => setConsent((c) => ({ ...c, updates: v }))} />
 <Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":15}}>{"Updates"}</Text></View>
-<View style={{"marginTop":"auto","flexDirection":"column"}}><Pressable onPress={() => go("OTP.dc.html")} accessibilityRole="button" style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","boxShadow":"rgba(20, 56, 37, 0.28) 0px 8px 18px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(34, 99, 63)","rgb(20, 56, 37)"]} locations={[0,1]} start={{x:0.250,y:0.067}} end={{x:0.750,y:0.933}} style={StyleSheet.absoluteFill}/><Text style={{"color":"rgb(255, 255, 255)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{"Accept & Continue"}</Text></Pressable></View></View></View>
+<View style={{"marginTop":"auto","flexDirection":"column"}}>{!!err && <Text style={{marginBottom:10,color:"rgb(180, 40, 30)",fontFamily:"Inter_500Medium",fontSize:13}}>{err}</Text>}<Pressable onPress={submit} accessibilityRole="button" style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","boxShadow":"rgba(20, 56, 37, 0.28) 0px 8px 18px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(34, 99, 63)","rgb(20, 56, 37)"]} locations={[0,1]} start={{x:0.250,y:0.067}} end={{x:0.750,y:0.933}} style={StyleSheet.absoluteFill}/><Text style={{"color":"rgb(255, 255, 255)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{busy ? "Please wait..." : "Accept & Continue"}</Text></Pressable></View></View></View>
   );
 }

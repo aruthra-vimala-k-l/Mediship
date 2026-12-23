@@ -13,7 +13,7 @@ export default function CheckoutScreen() {
   const router = useRouter();
   const { req, now } = useMyRequest();
   const { area } = useApp();
-  const grand = (req?.total ?? 0) + PLATFORM_FEE + (req?.deliveryFee ?? 0);
+  const grand = PLATFORM_FEE + (req?.deliveryFee ?? 0);
   const choose = (f: Fulfilment) => { if (req && req.fulfilment !== f) void backend.setFulfilment(req.id, f); };
   useEffect(() => {
     if (req?.status === 'expired') router.replace('/hold-expired');
@@ -40,7 +40,7 @@ export default function CheckoutScreen() {
 {(req?.items ?? []).map((it) => (
 <React.Fragment key={it.id}>
 <View style={{"flexDirection":"row","justifyContent":"space-between","rowGap":12,"columnGap":12}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":14}}>{`${it.name} × ${it.qty}`}</Text>
-<Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":14}}>{`₹${(it.mrp * it.qty).toFixed(2)}`}</Text></View>
+<Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":14}}>{"At MRP"}</Text></View>
 </React.Fragment>
 ))}
 <View style={{"flexDirection":"column","rowGap":4,"columnGap":4}}><View style={{"flexDirection":"row","justifyContent":"space-between","rowGap":12,"columnGap":12}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":14}}>{"MediShip platform fee"}</Text>
@@ -50,7 +50,7 @@ export default function CheckoutScreen() {
 <View style={{"height":1,"backgroundColor":"rgb(221, 229, 221)"}}></View>
 <View style={{"flexDirection":"row","justifyContent":"space-between"}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":18}}>{"Total"}</Text>
 <Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":18}}>{`₹${grand.toFixed(2)}`}</Text></View>
-<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{"Medicines are billed at MRP."}</Text>
+<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{"You pay the pharmacy for the medicines at MRP when you collect. The fee above covers matching only."}</Text>
 <View style={{"marginTop":"auto","flexDirection":"column","rowGap":10,"columnGap":10}}><Pressable onPress={() => pay(true)} onLongPress={() => pay(false)} accessibilityRole="button" style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","boxShadow":"rgba(232, 122, 62, 0.42) 0px 10px 22px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(255, 162, 92)","rgb(232, 122, 62)","rgb(224, 103, 44)"]} locations={[0,0.55,1]} start={{x:0.146,y:0.146}} end={{x:0.854,y:0.854}} style={StyleSheet.absoluteFill}/><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{`Pay ₹${grand} via UPI`}</Text></Pressable>
 <Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12,"textAlign":"center"}}>{"Demo payment: no real money moves in this version"}</Text></View></View></View>
   );

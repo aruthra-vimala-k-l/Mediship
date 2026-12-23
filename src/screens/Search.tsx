@@ -78,7 +78,7 @@ export default function SearchScreen() {
         <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: 'rgb(238, 242, 237)', alignItems: 'center', justifyContent: 'center' }}><MedIcon kind={m.kind} /></View>
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 15, color: INK }}>{m.name}</Text>
-          <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED }}>{m.unit[0].toUpperCase() + m.unit.slice(1)} · MRP ₹{m.mrp}</Text>
+          <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED }}>{m.unit[0].toUpperCase() + m.unit.slice(1)} · MRP set by pharmacy</Text>
         </View>
         {inCart
           ? <Stepper qty={inCart.qty} onMinus={() => (inCart.qty <= 1 ? remove(m.id) : setQty(m.id, inCart.qty - 1))} onPlus={() => setQty(m.id, inCart.qty + 1)} />
@@ -123,13 +123,13 @@ export default function SearchScreen() {
         contentContainerStyle={{ padding: 16, paddingBottom: 120 }}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={<Text style={{ textAlign: 'center', color: MUTED, fontFamily: 'Inter_400Regular', marginTop: 40 }}>Nothing matches "{q}". Try a different name or pick a category.</Text>}
-        ListFooterComponent={<Text style={{ color: MUTED, fontFamily: 'Inter_400Regular', fontSize: 12, textAlign: 'center', marginTop: 8 }}>Sample catalogue. Over-the-counter items only, billed at MRP.</Text>}
+        ListFooterComponent={<Text style={{ color: MUTED, fontFamily: 'Inter_400Regular', fontSize: 12, textAlign: 'center', marginTop: 8 }}>Common medicines by generic name. The pharmacy confirms the exact product and MRP at the counter.</Text>}
       />
 
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 22, backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, boxShadow: 'rgba(20, 56, 37, 0.12) 0px -8px 22px' } as any}>
         <Pressable disabled={!count} onPress={() => router.push('/cart')} accessibilityRole="button" style={{ height: 52, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', opacity: count ? 1 : 0.5 }}>
           <LinearGradient colors={['rgb(255,162,92)', 'rgb(232,122,62)', 'rgb(224,103,44)']} start={{ x: 0.15, y: 0.15 }} end={{ x: 0.85, y: 0.85 }} style={StyleSheet.absoluteFill} />
-          <Text style={{ color: INK, fontFamily: 'Inter_700Bold', fontSize: 15 }}>{count ? `View request · ${count} item${count > 1 ? 's' : ''} · ₹${total}` : 'Add a medicine to continue'}</Text>
+          <Text style={{ color: INK, fontFamily: 'Inter_700Bold', fontSize: 15 }}>{count ? `View request · ${count} item${count > 1 ? 's' : ''}` : 'Add a medicine to continue'}</Text>
         </Pressable>
       </View>
     </View>

@@ -48,7 +48,7 @@ export default function OffersScreen() {
                   {o.distanceKm} km away · holds for {o.holdMin} min{o.id === nearest ? ' · nearest' : ''}
                 </Text>
               </View>
-              <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 16, color: INK }}>{`₹${req.total}`}</Text>
+              <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 16, color: INK }}>{"At MRP"}</Text>
             </View>
             <PrimaryButton label="Choose this pharmacy" onPress={() => choose(o.id)} />
           </View>

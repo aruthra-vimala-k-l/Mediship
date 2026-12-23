@@ -34,7 +34,9 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "export:customer": "EXPO_PUBLIC_VARIANT=customer expo export --platform web --output-dir dist/customer",
+    "export:pharmacy": "EXPO_PUBLIC_VARIANT=pharmacy expo export --platform web --output-dir dist/pharmacy"
   },
   "private": true
 }

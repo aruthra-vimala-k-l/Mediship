@@ -214,7 +214,7 @@ class LocalBackend implements Backend {
     r.status = 'paid'; r.pickupUntil = Date.now() + (r.holdMin ?? 30) * 60000;
     this.emit(); return r;
   }
-  async collect(id: string) { await this.ready; const r = this.reqs.get(id); if (r) { r.status = 'collected'; this.emit(); } return r; }
+  async collect(id: string) { await this.ready; const r = this.reqs.get(id); if (r && r.status === 'paid') { r.status = 'collected'; this.emit(); } return r; }
   async cancel(id: string) { await this.ready; const r = this.reqs.get(id); if (r && r.status === 'open') { r.status = 'cancelled'; this.emit(); } }
   async expireIfDue(id: string) { await this.ready; this.sweep(); this.emit(); return this.reqs.get(id); }
   subscribe(cb: () => void) { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; }

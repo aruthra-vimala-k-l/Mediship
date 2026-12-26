@@ -21,7 +21,8 @@ export default function PharmacyConfirmScreen() {
   useEffect(() => { if (id) void backend.get(id, 'pharmacy').then(async (r) => { const ok = r && r.status === 'open' ? r : undefined; setReq(ok); setRxUri(ok ? await backend.rxUrl(ok) : undefined); }); }, [id]);
   const confirm = async () => {
     if (!req) return;
-    await backend.makeOffer(req.id, pharmacyName, hold); // the customer picks among all pharmacies that respond
+    const r = await backend.makeOffer(req.id, pharmacyName, hold); // the customer picks among all pharmacies that respond
+    if (!r) { setReq(undefined); return; } // customer already chose someone else or cancelled: show "Request gone"
     offered.add(req.id);
     router.replace('/pharmacy');
   };

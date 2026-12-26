@@ -4,9 +4,11 @@
     "strict": true
   },
   "exclude": [
+    "dist",
     "node_modules",
     "reference",
-    "tools",
-    "dist"
+    "supabase",
+    "tests",
+    "tools"
   ]
 }

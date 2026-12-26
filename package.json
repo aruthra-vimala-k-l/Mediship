@@ -27,6 +27,7 @@
     "react-native-webview": "^14.0.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   },
@@ -36,7 +37,12 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "export:customer": "EXPO_PUBLIC_VARIANT=customer expo export --platform web --output-dir dist/customer",
-    "export:pharmacy": "EXPO_PUBLIC_VARIANT=pharmacy expo export --platform web --output-dir dist/pharmacy"
+    "export:pharmacy": "EXPO_PUBLIC_VARIANT=pharmacy expo export --platform web --output-dir dist/pharmacy",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.functions.json",
+    "test:db": "node tests/db/run.mjs",
+    "test:functions": "node tests/functions/run.mjs",
+    "test:sim": "node tests/sim/run.mjs",
+    "test": "npm run typecheck && npm run test:db && npm run test:functions && npm run test:sim"
   },
   "private": true
 }

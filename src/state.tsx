@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Item, Msg, Offer, Req, backend } from './backend';
+import { DEMO_PHARMACY_NAME, Item, Msg, Offer, Req, backend } from './backend';
 import { Med, packLabel } from './catalog';
 import { useAuth } from './auth';
 
@@ -24,7 +24,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [phone, setPhone] = useState('');
   const name = auth.profile.name;
   const [area, setArea] = useState('');
-  const [pharmacyName, setPharmacyName] = useState('Krishna Medicals');
+  const [pharmacyName, setPharmacyName] = useState(DEMO_PHARMACY_NAME);
   const [items, setItems] = useState<Item[]>([]);
   const [reqId, setReqId] = useState<string | undefined>();
   const [rx, setRx] = useState<string | undefined>();
@@ -110,6 +110,7 @@ export function useHeld(pharmacy: string) {
   return { list, now };
 }
 
+export function useLiveValue<T>(load: () => Promise<T>, initial: T, deps: unknown[]) { return useLive<T>(load, initial, deps); }
 function useLive<T>(load: () => Promise<T>, initial: T, deps: unknown[]) {
   const [v, setV] = useState<T>(initial);
   useEffect(() => {

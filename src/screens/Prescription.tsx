@@ -16,7 +16,7 @@ import { ROLE_LINE } from '../brand';
 export default function PrescriptionScreen() {
   const router = useRouter();
   const { items, area, rx, setRx, setReqId, refillId, setRefillId } = useApp();
-  const { account, advanceRefill } = useAuth();
+  const { account, advanceRefill, activeAddress } = useAuth();
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState('');
   const [consent, setConsent] = React.useState(false);
@@ -40,11 +40,11 @@ export default function PrescriptionScreen() {
     if (!area.trim()) { router.push('/location'); return; } // pharmacies are matched by area, so we need one
     setBusy(true);
     try {
-      const r = await backend.create({ items, area, hasRx: !!rx, rxImage: rx, customerRef: account?.ref });
+      const r = await backend.create({ items, area, hasRx: !!rx, rxImage: rx, customerRef: account?.ref, lat: activeAddress?.lat, lng: activeAddress?.lng });
       setReqId(r.id);
       if (refillId) { advanceRefill(refillId); setRefillId(undefined); }
       router.replace('/radar');
-    } finally { setBusy(false); }
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   return (
     <View style={{ flex: 1, backgroundColor: 'rgb(246,248,245)' }}>

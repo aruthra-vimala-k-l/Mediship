@@ -5,7 +5,8 @@ import Svg, { Path } from 'react-native-svg';
 import { LinearGradient, Check } from '../ui';
 import { useGo } from '../nav';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useApp, offered } from '../state';
+import { offered } from '../state';
+import { usePharmacy } from '../pharmacies';
 import { Req, backend } from '../backend';
 import { EmptyState, HoldChips } from '../ui';
 
@@ -13,10 +14,11 @@ export default function PharmacyConfirmScreen() {
   const go = useGo();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { pharmacyName } = useApp();
+  const { name: pharmacyName } = usePharmacy();
+  const [rxUri, setRxUri] = useState<string | undefined>();
   const [req, setReq] = useState<Req | undefined>();
   const [hold, setHold] = useState(30);
-  useEffect(() => { if (id) void backend.get(id).then((r) => setReq(r && r.status === 'open' ? r : undefined)); }, [id]);
+  useEffect(() => { if (id) void backend.get(id, 'pharmacy').then(async (r) => { const ok = r && r.status === 'open' ? r : undefined; setReq(ok); setRxUri(ok ? await backend.rxUrl(ok) : undefined); }); }, [id]);
   const confirm = async () => {
     if (!req) return;
     await backend.makeOffer(req.id, pharmacyName, hold); // the customer picks among all pharmacies that respond
@@ -39,7 +41,7 @@ export default function PharmacyConfirmScreen() {
 <Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":14}}>{`${it.name} × ${it.qty}`}</Text></View>
 </React.Fragment>
 ))}</View>
-{req.rxImage ? <View style={{gap:6}}><Text style={{color:"rgb(18, 22, 26)",fontFamily:"BricolageGrotesque_700Bold",fontSize:15}}>{"Prescription"}</Text><Image source={{uri:`data:image/jpeg;base64,${req.rxImage}`}} resizeMode="contain" style={{width:"100%",height:180,borderRadius:12,backgroundColor:"#fff"}} /></View> : null}
+{rxUri ? <View style={{gap:6}}><Text style={{color:"rgb(18, 22, 26)",fontFamily:"BricolageGrotesque_700Bold",fontSize:15}}>{"Prescription"}</Text><Image source={{uri:rxUri}} resizeMode="contain" style={{width:"100%",height:180,borderRadius:12,backgroundColor:"#fff"}} /></View> : null}
 <Text style={{"marginTop":8,"color":"rgb(18, 22, 26)","fontFamily":"BricolageGrotesque_700Bold","fontSize":15,"letterSpacing":-0.3}}>{"Hold for pickup after payment"}</Text>
 <HoldChips value={hold} onChange={setHold} />
 <Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12,"lineHeight":18}}>{"Only your pharmacy holds this order. If payment is not made in 5 minutes, the hold ends."}</Text>

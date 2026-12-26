@@ -1,18 +1,20 @@
 // Accounts: who is signed in, their profile, saved addresses and monthly refill plans.
 //
-// Two modes (EXPO_PUBLIC_AUTH):
-//   demo (default)  Phone OTP accepts the code 123456 and "Google" asks for an email. The account and profile live on
-//                   this device only. Nothing personal is sent to the database; orders carry an opaque random id.
-//   supabase        Real Supabase Auth (phone OTP via an SMS provider, Google OAuth). The profile is synced to
-//                   mediship_profiles (row-level security: own row only). Needs providers enabled in the dashboard.
+// Two modes (see src/config.ts):
+//   real (default)  Real Supabase Auth: phone OTP through the SMS provider, Google OAuth. The profile is synced to
+//                   mediship_profiles (row-level security: own row only). Before any sign-in starts, the app asks the database
+//                   whether its security checks pass (mediship_security_status) and refuses if they do not.
+//   demo            EXPO_PUBLIC_DEMO=1 (or EXPO_PUBLIC_BACKEND=local): OTP 123456 and a pretend Google. Account and profile live on
+//                   this device only; orders carry an opaque random id.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { IS_PHARMACY_APP, REAL_AUTH } from './config';
+import { sb } from './supabase';
 import type { Item } from './backend';
 
 export const DEMO_OTP = '123456';
-export const REAL_AUTH = process.env.EXPO_PUBLIC_AUTH === 'supabase';
+export { REAL_AUTH };
 export const REFILL_DAYS = 30;
 const DAY = 86400000;
 
@@ -33,7 +35,7 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 const K = { session: 'mediship.session.v1', acct: (ref: string) => `mediship.acct.${ref}`, byPhone: (p: string) => `mediship.byphone.${p}`, byEmail: (e: string) => `mediship.byemail.${e}` };
 
 // First launch after sign-in: name, then location, then home.
-export const nextRoute = (p: Profile) => (!p.name ? '/setup' : !p.addresses.length ? '/verified' : '/home');
+export const nextRoute = (p: Profile) => (IS_PHARMACY_APP ? '/pharmacy' : !p.name ? '/setup' : !p.addresses.length ? '/verified' : '/home');
 export const cleanPhone = (v: string) => v.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '').slice(0, 10);
 export const validPhone = (v: string) => /^[6-9]\d{9}$/.test(cleanPhone(v));
 export const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
@@ -61,16 +63,16 @@ type Ctx = {
 const C = createContext<Ctx>(null as never);
 export const useAuth = () => useContext(C);
 
-let realClient: SupabaseClient | null = null;
-function real() {
-  if (!realClient) {
-    realClient = createClient(
-      process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://mmlkaxmerxbalxxreesw.supabase.co',
-      process.env.EXPO_PUBLIC_SUPABASE_KEY ?? 'sb_publishable_zex7tJySiCKdFgHfnnnilw_iDoGkLXM',
-      { auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: Platform.OS === 'web' } },
-    );
-  }
-  return realClient;
+const real = sb;
+
+// Real sign-in refuses to start while the database is open. This asks the live database, not a setting in the app.
+async function securityError(): Promise<string | null> {
+  try {
+    const { data, error } = await real().rpc('mediship_security_status');
+    if (error) return 'Sign-in is switched off: the server security check could not run. Apply the latest database migration.';
+    if (!data?.ready) return `Sign-in is switched off until the database is locked down (${(data?.problems ?? []).slice(0, 2).join('; ')}).`;
+    return null;
+  } catch { return 'Sign-in is switched off: could not reach the server to run its security check.'; }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -153,6 +155,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     pendingSignUp.current = signUp;
     setPendingPhone(p);
     if (REAL_AUTH) {
+      const blocked = await securityError();
+      if (blocked) return blocked;
       const { error } = await real().auth.signInWithOtp({ phone: `+91${p}` });
       return error ? error.message : null;
     }
@@ -179,6 +183,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signInGoogle: Ctx['signInGoogle'] = async (email) => {
     if (REAL_AUTH) {
       if (Platform.OS !== 'web') return { error: 'Google sign-in needs the web app or a development build.' };
+      const blocked = await securityError();
+      if (blocked) return { error: blocked };
       const { error } = await real().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
       return error ? { error: error.message } : { redirected: true };
     }

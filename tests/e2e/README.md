@@ -7,3 +7,8 @@ node tests/e2e/rx-order.js                          # prescription order: gating
 node tests/e2e/otc-delivery.js                      # OTC order with delivery
 ```
 Needs `playwright` installed. Each script opens a customer page and a pharmacy page in one browser context (they sync through the local backend), prints PASS/FAIL lines and exits non-zero on any failure or page error.
+
+Two more flows need their own builds (comments at the top of each script give the exact commands):
+- `pharmacy-onboarding.js`: pharmacy variant with `EXPO_PUBLIC_PHARMACY_GATE=1`: register, reject, resubmit, approve.
+- `sim-pharmacies.js`: demo mode with the six simulated pharmacies on (do not set `EXPO_PUBLIC_DEMO_PHARMACY=off`).
+Set `NODE_PATH=$(npm root -g)` if Playwright is installed globally.

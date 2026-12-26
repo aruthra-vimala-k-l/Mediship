@@ -36,6 +36,11 @@ Plus a licensed pharmacist (Schedule H, partial stock, price, record keeping) an
 7. Pharmacy onboarding: licence number and expiry check, registered pharmacist on duty, shop hours and filters.
 8. Real pharmacy-side Rx register export.
 
+## Known security gaps (from the automated PR review, still open)
+- Prescription photos are readable by any pharmacy app session while a request is open (the pharmacist must see it to decide). Server-side limits, such as showing the image only after verification and rows scoped per pharmacy, need row-level-security work. The consent text now says nearby pharmacies see it while they decide.
+- `customer_ref` sits on request rows that are public-read in the demo database. This is only risky once real auth is on (`EXPO_PUBLIC_AUTH=supabase`); it must move behind per-user row security before that switch.
+- Items asked by name are not classified: they go out without an Rx, the pharmacy request says so, delivery is disabled for them, and the pharmacist decides at the counter.
+
 ## Demo-only
 Payment, platform fee Rs 15 and delivery fee Rs 40 (placeholders), delivery partner, OTP login (code 123456), the catalogue (a pharmacist must validate Rx-flags before launch), the pretend pharmacies, distances, and the "18 pharmacies nearby" count.
 

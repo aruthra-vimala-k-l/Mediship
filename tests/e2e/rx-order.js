@@ -63,7 +63,7 @@ const wait = (p, t, ms=15000) => p.waitForFunction((t) => document.body.innerTex
   await p.getByText('Review and pay').click(); await p.waitForTimeout(1200);
   let c = await T(p); console.log('checkout:', c);
   ok(c.includes('Sortit platform fee'), 'checkout says Sortit fee');
-  ok(c.includes('Prescription orders are collected in person'), 'Rx order: delivery blocked note');
+  ok(c.includes('Prescription orders and items asked by name are collected in person'), 'Rx order: delivery blocked note');
   await p.getByText('Delivery partner', {exact:false}).first().click({force:true}).catch(()=>{}); await p.waitForTimeout(500);
   ok(!(await T(p)).includes('Delivery to '), 'delivery cannot be selected for Rx order');
   await p.getByText(/Pay ₹/).first().click(); await p.waitForTimeout(2500);

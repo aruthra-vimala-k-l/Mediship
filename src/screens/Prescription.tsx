@@ -54,6 +54,9 @@ export default function PrescriptionScreen() {
         <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 14, color: MUTED, lineHeight: 20 }}>
           Pharmacies check it before they accept. Plain over-the-counter items can skip this step.
         </Text>
+        {items.some((i) => i.custom) && !rx && (
+          <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED }}>Items you asked for by name: if one needs a prescription, the pharmacy will tell you before you collect.</Text>
+        )}
         {rxItems.length > 0 && (
           <View accessibilityRole="alert" style={{ padding: 12, borderRadius: 12, backgroundColor: 'rgb(255,232,214)', gap: 4 }}>
             <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 13, color: '#8a3b12' }}>A prescription is needed for:</Text>
@@ -76,11 +79,11 @@ export default function PrescriptionScreen() {
         {!!rx && (
           <Pressable onPress={() => setConsent((c) => !c)} accessibilityRole="checkbox" accessibilityState={{ checked: consent }} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
             <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: INK, backgroundColor: consent ? INK : '#fff', alignItems: 'center', justifyContent: 'center' }}>{consent && <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>✓</Text>}</View>
-            <Text style={{ flex: 1, fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED, lineHeight: 17 }}>I agree to share this prescription photo with pharmacies that respond, only to fill this order. It is not used for anything else. Delivery is not available for prescription orders yet: you collect in person.</Text>
+            <Text style={{ flex: 1, fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED, lineHeight: 17 }}>I agree to share this prescription photo with nearby pharmacies, only to fill this order. It is not used for anything else. Delivery is not available for prescription orders yet: you collect in person.</Text>
           </Pressable>
         )}
         <View style={{ flex: 1 }} />
-        <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED, textAlign: 'center' }}>Your prescription photo is shown only to pharmacies that respond. {ROLE_LINE}</Text>
+        <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED, textAlign: 'center' }}>Nearby pharmacies see your prescription photo while they decide whether to accept. {ROLE_LINE}</Text>
         <PrimaryButton label={blocked ? (rx ? 'Tick the consent to continue' : 'Add a prescription to continue') : rx ? 'Send to nearby pharmacies' : 'Send to nearby pharmacies'} disabled={busy || !items.length || blocked} onPress={broadcast} />
       </View>
     </View>

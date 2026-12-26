@@ -35,10 +35,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     name, setName, phone, setPhone, area, setArea, pharmacyName, setPharmacyName, items, reqId, setReqId, refillId, setRefillId, rx, setRx,
     setQty: (id, qty) => setItems((a) => a.map((i) => (i.id === id ? { ...i, qty: Math.max(1, Math.min(20, qty)) } : i))),
     remove: (id) => setItems((a) => a.filter((i) => i.id !== id)),
-    loadItems: (list) => { setRx(undefined); setItems(list.map((i) => ({ ...i }))); },
+    loadItems: (list) => { setRefillId(undefined); setRx(undefined); setItems(list.map((i) => ({ ...i }))); },
     resetCart: () => { setItems([]); setRx(undefined); },
     addItem: (m) => setItems((a) => a.some((i) => i.id === m.id) ? a.map((i) => (i.id === m.id ? { ...i, qty: Math.min(20, i.qty + 1) } : i)) : [...a, { id: m.id, name: m.name, pack: packLabel(m), unit: m.unit, mrp: m.mrp, qty: 1, ...(m.rx ? { rx: true } : {}) }]),
-    addCustom: (nm) => { const clean = nm.replace(/\s+/g, ' ').slice(0, 60); if (!clean) return; setItems((a) => a.some((i) => i.name.toLowerCase() === clean.toLowerCase()) ? a : [...a, { id: 'custom-' + clean.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: clean, pack: 'Pharmacy to confirm', unit: 'item', mrp: 0, qty: 1, custom: true }]); },
+    addCustom: (nm) => { const clean = nm.replace(/\s+/g, ' ').slice(0, 60); if (!clean) return; setItems((a) => a.some((i) => i.name.toLowerCase() === clean.toLowerCase()) ? a : [...a, { id: 'custom-' + [...clean.toLowerCase()].reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7).toString(36), name: clean, pack: 'Pharmacy to confirm', unit: 'item', mrp: 0, qty: 1, custom: true }]); },
   }), [name, phone, area, pharmacyName, items, reqId, refillId, rx]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

@@ -20,6 +20,7 @@ export default function PrescriptionScreen() {
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState('');
   const [consent, setConsent] = React.useState(false);
+  const sending = React.useRef(false);
   const take = async (camera: boolean) => {
     setErr('');
     try {
@@ -36,7 +37,8 @@ export default function PrescriptionScreen() {
   const rxItems = items.filter((i) => i.rx || needsRx(i.id));
   const blocked = (rxItems.length > 0 && !rx) || (!!rx && !consent); // prescription-only medicines never go out without a photo
   const broadcast = async () => {
-    if (!items.length || busy || blocked) return;
+    if (!items.length || busy || blocked || sending.current) return;
+    sending.current = true;
     if (!area.trim()) { router.push('/location'); return; } // pharmacies are matched by area, so we need one
     setBusy(true);
     try {
@@ -44,7 +46,7 @@ export default function PrescriptionScreen() {
       setReqId(r.id);
       if (refillId) { advanceRefill(refillId); setRefillId(undefined); }
       router.replace('/radar');
-    } finally { setBusy(false); }
+    } finally { setBusy(false); sending.current = false; }
   };
   return (
     <View style={{ flex: 1, backgroundColor: 'rgb(246,248,245)' }}>
@@ -67,7 +69,7 @@ export default function PrescriptionScreen() {
         {rx ? (
           <View style={{ gap: 10 }}>
             <Image source={{ uri: `data:image/jpeg;base64,${rx}` }} resizeMode="contain" style={{ width: '100%', height: 240, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: 'rgb(221,229,221)' }} />
-            <PrimaryButton ghost label="Remove and choose another" onPress={() => setRx(undefined)} />
+            <PrimaryButton ghost label="Remove and choose another" onPress={() => { setRx(undefined); setConsent(false); }} />
           </View>
         ) : (
           <View style={{ gap: 10 }}>

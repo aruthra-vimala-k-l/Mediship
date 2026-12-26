@@ -30,7 +30,7 @@ export default function OffersScreen() {
       <ScreenHeader
         title={`${offers.length} ${offers.length === 1 ? 'pharmacy' : 'pharmacies'} responded`}
         sub={listening ? `Still listening · ${mmss(req.broadcastEndsAt - now)}` : 'Pick one to continue'}
-        onBack={() => router.replace('/cart')}
+        onBack={() => { if (req && req.status === 'open') void backend.cancel(req.id); router.replace('/cart'); }}
       />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}>
         <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 13, color: MUTED }}>

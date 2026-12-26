@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CATEGORIES, Kind, Med, searchCatalog } from '../catalog';
 import { useApp } from '../state';
+import { NOT_ADVICE } from '../brand';
 
 const INK = 'rgb(18, 22, 26)', GREEN = '#143825', MUTED = 'rgb(85, 97, 90)', LINE = 'rgb(221, 229, 221)';
 
@@ -64,12 +65,21 @@ function Stepper({ qty, onMinus, onPlus }: { qty: number; onMinus(): void; onPlu
 export default function SearchScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ q?: string; cat?: string }>();
-  const { items, addItem, setQty, remove } = useApp();
+  const { items, addItem, addCustom, setQty, remove } = useApp();
   const [q, setQ] = useState(params.q ?? '');
   const [cat, setCat] = useState<string | undefined>(params.cat);
   const results = searchCatalog(q, cat);
   const count = items.reduce((n, i) => n + i.qty, 0);
   const total = items.reduce((n, i) => n + i.mrp * i.qty, 0);
+
+  // Not in the list? Let the customer ask for it by name. The pharmacy confirms what it is and whether it needs a prescription.
+  const customRow = (
+    <View style={{ padding: 14, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: GREEN, gap: 8, marginTop: 8 }}>
+      <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 14, color: INK }}>Can't find it? Ask pharmacies for "{q.trim()}"</Text>
+      <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED }}>They confirm the exact product, MRP and whether it needs a prescription.</Text>
+      <AddButton onPress={() => addCustom(q.trim())} />
+    </View>
+  );
 
   const row = (m: Med) => {
     const inCart = items.find((i) => i.id === m.id);
@@ -78,7 +88,8 @@ export default function SearchScreen() {
         <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: 'rgb(238, 242, 237)', alignItems: 'center', justifyContent: 'center' }}><MedIcon kind={m.kind} /></View>
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 15, color: INK }}>{m.name}</Text>
-          <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED }}>{m.unit[0].toUpperCase() + m.unit.slice(1)} · MRP ₹{m.mrp}</Text>
+          <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED }}>{m.unit[0].toUpperCase() + m.unit.slice(1)} · MRP set by pharmacy</Text>
+          {m.rx && <Text accessibilityLabel="Prescription needed" style={{ alignSelf: 'flex-start', fontFamily: 'Inter_700Bold', fontSize: 11, color: '#8a3b12', backgroundColor: 'rgb(255,232,214)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' }}>Prescription needed</Text>}
         </View>
         {inCart
           ? <Stepper qty={inCart.qty} onMinus={() => (inCart.qty <= 1 ? remove(m.id) : setQty(m.id, inCart.qty - 1))} onPlus={() => setQty(m.id, inCart.qty + 1)} />
@@ -122,14 +133,14 @@ export default function SearchScreen() {
         renderItem={({ item }) => row(item)}
         contentContainerStyle={{ padding: 16, paddingBottom: 120 }}
         keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={<Text style={{ textAlign: 'center', color: MUTED, fontFamily: 'Inter_400Regular', marginTop: 40 }}>Nothing matches "{q}". Try a different name or pick a category.</Text>}
-        ListFooterComponent={<Text style={{ color: MUTED, fontFamily: 'Inter_400Regular', fontSize: 12, textAlign: 'center', marginTop: 8 }}>Sample catalogue. Over-the-counter items only, billed at MRP.</Text>}
+        ListEmptyComponent={q.trim().length > 1 ? customRow : <Text style={{ textAlign: 'center', color: MUTED, fontFamily: 'Inter_400Regular', marginTop: 40 }}>Nothing here. Try a different name or pick a category.</Text>}
+        ListFooterComponent={<View style={{ gap: 10 }}>{!!results.length && q.trim().length > 1 && customRow}<Text style={{ color: MUTED, fontFamily: 'Inter_400Regular', fontSize: 12, textAlign: 'center', marginTop: 8 }}>Common medicines by generic name. The pharmacy confirms the exact product and MRP at the counter. {NOT_ADVICE}</Text></View>}
       />
 
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 22, backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, boxShadow: 'rgba(20, 56, 37, 0.12) 0px -8px 22px' } as any}>
         <Pressable disabled={!count} onPress={() => router.push('/cart')} accessibilityRole="button" style={{ height: 52, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', opacity: count ? 1 : 0.5 }}>
           <LinearGradient colors={['rgb(255,162,92)', 'rgb(232,122,62)', 'rgb(224,103,44)']} start={{ x: 0.15, y: 0.15 }} end={{ x: 0.85, y: 0.85 }} style={StyleSheet.absoluteFill} />
-          <Text style={{ color: INK, fontFamily: 'Inter_700Bold', fontSize: 15 }}>{count ? `View request · ${count} item${count > 1 ? 's' : ''} · ₹${total}` : 'Add a medicine to continue'}</Text>
+          <Text style={{ color: INK, fontFamily: 'Inter_700Bold', fontSize: 15 }}>{count ? `View request · ${count} item${count > 1 ? 's' : ''}` : 'Add a medicine to continue'}</Text>
         </Pressable>
       </View>
     </View>

@@ -1,32 +1,64 @@
-// GENERATED from wireframe 15 by gen/gen.js, then hand-edited. Do not regenerate over edits.
+// Monthly refills: real plans created from past orders ("Repeat every month"). No auto-charge: when a plan
+// comes due the app reminds the customer and one tap sends the request to nearby pharmacies.
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { LinearGradient, Check } from '../ui';
-import { useGo } from '../nav';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { PrimaryButton, ScreenHeader, GREEN, INK, LINE, MUTED, ORANGE } from '../ui';
+import { dueText, isDue, useAuth } from '../auth';
+import { useApp } from '../state';
+import { itemsLine } from '../orders';
 
 export default function RefillsScreen() {
-  const go = useGo();
+  const router = useRouter();
+  const { profile, updateRefill, removeRefill } = useAuth();
+  const { loadItems, setRefillId } = useApp();
+  const [sure, setSure] = React.useState<string | undefined>();
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
+  const plans = [...profile.refills].sort((a, b) => a.nextDue - b.nextDue);
   return (
-<View style={{"overflow":"hidden","flexDirection":"column","backgroundColor":"rgb(246, 248, 245)","flex":1}}><View style={{"paddingTop":36,"paddingRight":14,"paddingLeft":14,"borderBottomRightRadius":26,"borderBottomLeftRadius":26,"height":96,"flexShrink":0,"flexDirection":"row","alignItems":"center","rowGap":8,"columnGap":8,"boxShadow":"rgba(20, 56, 37, 0.28) 0px 8px 20px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(34, 99, 63)","rgb(20, 56, 37)","rgb(13, 38, 24)"]} locations={[0,0.6,1]} start={{x:0.250,y:0.067}} end={{x:0.750,y:0.933}} style={StyleSheet.absoluteFill}/><Pressable onPress={() => go("Home.dc.html")} accessibilityLabel="Back" accessibilityRole="button" style={{"width":44,"height":44,"flexDirection":"row","alignItems":"center","justifyContent":"center"}}><Svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Path d="M19 12H5M11 6l-6 6 6 6"/></Svg></Pressable>
-<Text style={{"flexGrow":1,"color":"rgb(255, 255, 255)","fontFamily":"BricolageGrotesque_700Bold","fontSize":17,"textAlign":"center","letterSpacing":-0.34}}>{"Monthly Refills"}</Text>
-<View style={{"width":44}}></View></View>
-<View style={{"paddingTop":10,"paddingRight":20,"paddingBottom":28,"paddingLeft":20,"flexGrow":1,"flexDirection":"column","rowGap":12,"columnGap":12}}><View style={{"paddingTop":14,"paddingRight":14,"paddingBottom":14,"paddingLeft":14,"borderTopLeftRadius":14,"borderTopRightRadius":14,"borderBottomRightRadius":14,"borderBottomLeftRadius":14,"flexDirection":"row","alignItems":"center","rowGap":12,"columnGap":12,"backgroundColor":"rgb(233, 239, 232)"}}><Svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#12161A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Path d="M5 12.5l4.5 4.5L19 7.5"/></Svg>
-<View style={{"flexDirection":"column","rowGap":4,"columnGap":4}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":14}}>{"Saved prescription"}</Text>
-<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{"Uploaded 2 Dec 2026"}</Text></View></View>
-<View style={{"paddingTop":14,"paddingRight":14,"paddingBottom":14,"paddingLeft":14,"borderTopLeftRadius":14,"borderTopRightRadius":14,"borderBottomRightRadius":14,"borderBottomLeftRadius":14,"borderTopWidth":1,"borderTopColor":"rgb(221, 229, 221)","borderStyle":"solid","borderRightWidth":1,"borderRightColor":"rgb(221, 229, 221)","borderBottomWidth":1,"borderBottomColor":"rgb(221, 229, 221)","borderLeftWidth":1,"borderLeftColor":"rgb(221, 229, 221)","flexDirection":"row","alignItems":"center","justifyContent":"space-between","rowGap":12,"columnGap":12,"backgroundColor":"rgb(255, 255, 255)"}}><View style={{"borderTopLeftRadius":12,"borderTopRightRadius":12,"borderBottomRightRadius":12,"borderBottomLeftRadius":12,"width":52,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","backgroundColor":"rgb(233, 239, 232)"}}><Svg width="40" height="40" viewBox="0 0 48 48" style={{position:"relative"}}><Rect x="6" y="8" width="36" height="32" rx="6" fill="#d5e6d9" stroke="#143825" strokeWidth="2.2"/><Circle cx="15" cy="18" r="5" fill="#ffffff" stroke="#143825" strokeWidth="1.8"/><Circle cx="15" cy="30" r="5" fill="#ffffff" stroke="#143825" strokeWidth="1.8"/><Circle cx="24" cy="18" r="5" fill="#ffffff" stroke="#143825" strokeWidth="1.8"/><Circle cx="24" cy="30" r="5" fill="#ffffff" stroke="#143825" strokeWidth="1.8"/><Circle cx="33" cy="18" r="5" fill="#ffffff" stroke="#143825" strokeWidth="1.8"/><Circle cx="33" cy="30" r="5" fill="#ffffff" stroke="#143825" strokeWidth="1.8"/><Circle cx="15" cy="18" r="5" fill="#E87A3E" stroke="#143825" strokeWidth="1.8"/></Svg></View>
-<View style={{"flexGrow":1,"flexDirection":"column","rowGap":4,"columnGap":4}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":15}}>{"Telmisartan 40mg"}</Text>
-<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{"1 a day · 30 tablets"}</Text></View>
-<Text style={{"color":"rgb(20, 56, 37)","fontFamily":"Inter_700Bold","fontSize":12}}>{"In 5 days"}</Text></View>
-<View style={{"paddingTop":14,"paddingRight":14,"paddingBottom":14,"paddingLeft":14,"borderTopLeftRadius":14,"borderTopRightRadius":14,"borderBottomRightRadius":14,"borderBottomLeftRadius":14,"borderTopWidth":1,"borderTopColor":"rgb(221, 229, 221)","borderStyle":"solid","borderRightWidth":1,"borderRightColor":"rgb(221, 229, 221)","borderBottomWidth":1,"borderBottomColor":"rgb(221, 229, 221)","borderLeftWidth":1,"borderLeftColor":"rgb(221, 229, 221)","flexDirection":"row","alignItems":"center","justifyContent":"space-between","rowGap":12,"columnGap":12,"backgroundColor":"rgb(255, 255, 255)"}}><View style={{"borderTopLeftRadius":12,"borderTopRightRadius":12,"borderBottomRightRadius":12,"borderBottomLeftRadius":12,"width":52,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","backgroundColor":"rgb(233, 239, 232)"}}><Svg width="40" height="40" viewBox="0 0 48 48" style={{position:"relative"}}><Rect x="12" y="6" width="24" height="8" rx="3" fill="#E87A3E" stroke="#143825" strokeWidth="2.2"/><Rect x="10" y="14" width="28" height="28" rx="7" fill="#ffffff" stroke="#143825" strokeWidth="2.2"/><Rect x="10" y="22" width="28" height="12" rx="0" fill="#d5e6d9" stroke="#143825" strokeWidth="2.2"/><Path d="M24 24v8M20 28h8" fill="none" stroke="#143825" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></Svg></View>
-<View style={{"flexGrow":1,"flexDirection":"column","rowGap":4,"columnGap":4}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":15}}>{"Metformin 500mg"}</Text>
-<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{"2 a day · 60 tablets"}</Text></View>
-<Text style={{"color":"rgb(20, 56, 37)","fontFamily":"Inter_700Bold","fontSize":12}}>{"In 5 days"}</Text></View>
-<View style={{"height":52,"flexDirection":"row","alignItems":"center","justifyContent":"space-between","rowGap":12,"columnGap":12}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":14}}>{"Remind me 3 days before"}</Text>
-<Check initial/></View>
-<View style={{"marginTop":"auto","flexDirection":"column","rowGap":10,"columnGap":10}}><Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12,"textAlign":"center"}}>{"Your usual pharmacy is asked first"}</Text>
-<View style={{}}><Text style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"height":52,"flexDirection":"row","alignItems":"center","justifyContent":"center","backgroundColor":"rgb(232, 122, 62)","color":"rgb(18, 22, 26)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{"Ask Krishna Medicals to refill"}</Text>
-<Text style={{"marginTop":8,"color":"rgb(18, 22, 26)","fontFamily":"Inter_600SemiBold","fontSize":13,"textAlign":"center"}}>{"Sent. We will tell you when they confirm."}</Text></View>
-<Pressable onPress={() => go("Radar.dc.html")} accessibilityRole="button" style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"borderTopWidth":1.5,"borderTopColor":"rgb(18, 22, 26)","borderStyle":"solid","borderRightWidth":1.5,"borderRightColor":"rgb(18, 22, 26)","borderBottomWidth":1.5,"borderBottomColor":"rgb(18, 22, 26)","borderLeftWidth":1.5,"borderLeftColor":"rgb(18, 22, 26)","height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","backgroundColor":"rgb(255, 255, 255)"}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{"Broadcast to others instead"}</Text></Pressable></View></View></View>
+    <View style={{ flex: 1, backgroundColor: 'rgb(246,248,245)' }}>
+      <ScreenHeader title="Monthly Refills" sub="We remind you. You choose when to order." onBack={back} />
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+        {!plans.length && (
+          <View style={{ alignItems: 'center', gap: 10, marginTop: 36 }}>
+            <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 22, color: INK }}>No refills set up</Text>
+            <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 14, color: MUTED, textAlign: 'center', lineHeight: 20 }}>
+              Open a past order and tap “Repeat every month”. A few days before it runs out, we remind you and one tap asks nearby pharmacies again.
+            </Text>
+            <View style={{ alignSelf: 'stretch', marginTop: 10 }}><PrimaryButton label="See past orders" onPress={() => router.replace('/orders')} /></View>
+          </View>
+        )}
+        {plans.map((r) => {
+          const due = isDue(r);
+          return (
+            <View key={r.id} style={{ backgroundColor: '#fff', borderRadius: 18, borderWidth: due ? 1.5 : 1, borderColor: due ? ORANGE : LINE, padding: 16, gap: 10, opacity: r.active ? 1 : 0.65 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'Inter_700Bold', fontSize: 16, color: INK }}>{r.label}</Text>
+                <View style={{ backgroundColor: due ? 'rgb(255,236,222)' : 'rgb(233,239,232)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+                  <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: due ? ORANGE : GREEN }}>{r.active ? dueText(r.nextDue) : 'Paused'}</Text>
+                </View>
+              </View>
+              <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 13, color: MUTED, lineHeight: 19 }}>{itemsLine(r.items, 4)}</Text>
+              <Pressable onPress={() => updateRefill(r.id, { remindDays: r.remindDays === 3 ? 0 : 3 })} accessibilityRole="switch" accessibilityState={{ checked: r.remindDays > 0 }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ width: 20, height: 20, borderRadius: 4, borderWidth: 1.5, borderColor: GREEN, backgroundColor: r.remindDays ? GREEN : '#fff', alignItems: 'center', justifyContent: 'center' }}>
+                  {r.remindDays ? <Text style={{ color: '#fff', fontSize: 12, fontFamily: 'Inter_700Bold' }}>✓</Text> : null}
+                </View>
+                <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 13, color: INK }}>Remind me {r.remindDays ? '3 days before' : 'on the day'}</Text>
+              </Pressable>
+              <PrimaryButton label={due ? 'Order this refill now' : 'Order early'} onPress={() => { loadItems(r.items); setRefillId(r.id); router.push('/cart'); }} ghost={!due} />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Pressable onPress={() => updateRefill(r.id, { active: !r.active })} accessibilityRole="button" hitSlop={8}>
+                  <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 13, color: GREEN }}>{r.active ? 'Pause' : 'Resume'}</Text>
+                </Pressable>
+                <Pressable onPress={() => (sure === r.id ? (removeRefill(r.id), setSure(undefined)) : setSure(r.id))} accessibilityRole="button" hitSlop={8}>
+                  <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 13, color: sure === r.id ? 'rgb(180,40,30)' : MUTED }}>{sure === r.id ? 'Tap again to remove' : 'Remove'}</Text>
+                </Pressable>
+              </View>
+            </View>
+          );
+        })}
+        {!!plans.length && <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED, textAlign: 'center' }}>Reminders show in the app for now. Phone notifications come with the full launch.</Text>}
+      </ScrollView>
+    </View>
   );
 }

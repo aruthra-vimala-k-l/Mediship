@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Item, Msg, Offer, Req, backend } from './backend';
 import { Med, packLabel } from './catalog';
+import { useAuth } from './auth';
 
 
 type Ctx = {
@@ -9,28 +10,36 @@ type Ctx = {
   phone: string; setPhone(p: string): void;
   area: string; setArea(a: string): void;
   pharmacyName: string; setPharmacyName(n: string): void;
-  items: Item[]; addItem(m: Med): void; setQty(id: string, qty: number): void; remove(id: string): void; resetCart(): void;
+  items: Item[]; loadItems(items: Item[]): void; addItem(m: Med): void; addCustom(name: string): void; setQty(id: string, qty: number): void; remove(id: string): void; resetCart(): void;
   reqId?: string; setReqId(id?: string): void;
+  refillId?: string; setRefillId(id?: string): void; // set while an order started from a monthly refill plan is being placed
   rx?: string; setRx(v?: string): void; // prescription photo (base64 JPEG), optional
 };
 const C = createContext<Ctx>(null as never);
 export const useApp = () => useContext(C);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [name, setName] = useState('Aruthra');
+  const auth = useAuth();
+  const [, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [area, setArea] = useState('Anna Nagar, Chennai');
+  const name = auth.profile.name;
+  const [area, setArea] = useState('');
   const [pharmacyName, setPharmacyName] = useState('Krishna Medicals');
   const [items, setItems] = useState<Item[]>([]);
   const [reqId, setReqId] = useState<string | undefined>();
   const [rx, setRx] = useState<string | undefined>();
+  const [refillId, setRefillId] = useState<string | undefined>();
+  // The delivery area follows the address the customer picked.
+  useEffect(() => { if (auth.activeAddress) setArea(auth.activeAddress.line); }, [auth.activeAddress?.id, auth.activeAddress?.line]); // eslint-disable-line react-hooks/exhaustive-deps
   const value = useMemo<Ctx>(() => ({
-    name, setName, phone, setPhone, area, setArea, pharmacyName, setPharmacyName, items, reqId, setReqId, rx, setRx,
+    name, setName, phone, setPhone, area, setArea, pharmacyName, setPharmacyName, items, reqId, setReqId, refillId, setRefillId, rx, setRx,
     setQty: (id, qty) => setItems((a) => a.map((i) => (i.id === id ? { ...i, qty: Math.max(1, Math.min(20, qty)) } : i))),
     remove: (id) => setItems((a) => a.filter((i) => i.id !== id)),
+    loadItems: (list) => { setRx(undefined); setItems(list.map((i) => ({ ...i }))); },
     resetCart: () => { setItems([]); setRx(undefined); },
-    addItem: (m) => setItems((a) => a.some((i) => i.id === m.id) ? a.map((i) => (i.id === m.id ? { ...i, qty: Math.min(20, i.qty + 1) } : i)) : [...a, { id: m.id, name: m.name, pack: packLabel(m), unit: m.unit, mrp: m.mrp, qty: 1 }]),
-  }), [name, phone, area, pharmacyName, items, reqId, rx]);
+    addItem: (m) => setItems((a) => a.some((i) => i.id === m.id) ? a.map((i) => (i.id === m.id ? { ...i, qty: Math.min(20, i.qty + 1) } : i)) : [...a, { id: m.id, name: m.name, pack: packLabel(m), unit: m.unit, mrp: m.mrp, qty: 1, ...(m.rx ? { rx: true } : {}) }]),
+    addCustom: (nm) => { const clean = nm.replace(/\s+/g, ' ').slice(0, 60); if (!clean) return; setItems((a) => a.some((i) => i.name.toLowerCase() === clean.toLowerCase()) ? a : [...a, { id: 'custom-' + clean.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: clean, pack: 'Pharmacy to confirm', unit: 'item', mrp: 0, qty: 1, custom: true }]); },
+  }), [name, phone, area, pharmacyName, items, reqId, refillId, rx]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }
 

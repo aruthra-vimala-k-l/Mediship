@@ -1,20 +1,25 @@
 import React from 'react';
-import { Image, Platform, Text, View } from 'react-native';
+import { Image, Platform, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { PrimaryButton, ScreenHeader } from '../ui';
+import { INK, MUTED, PrimaryButton, ScreenHeader } from '../ui';
 import { useApp } from '../state';
+import { useAuth } from '../auth';
 import { backend } from '../backend';
+import { needsRx } from '../catalog';
+import { ROLE_LINE } from '../brand';
 
-const INK = 'rgb(18,22,26)';
-const MUTED = 'rgb(85,97,90)';
+
+
 
 // Step between cart and broadcast: attach a prescription photo (optional for OTC items).
 export default function PrescriptionScreen() {
   const router = useRouter();
-  const { items, area, rx, setRx, setReqId } = useApp();
+  const { items, area, rx, setRx, setReqId, refillId, setRefillId } = useApp();
+  const { account, advanceRefill } = useAuth();
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState('');
+  const [consent, setConsent] = React.useState(false);
   const take = async (camera: boolean) => {
     setErr('');
     try {
@@ -28,12 +33,16 @@ export default function PrescriptionScreen() {
       if (!res.canceled && b) setRx(b);
     } catch { setErr('Could not open the picker. Try again.'); }
   };
+  const rxItems = items.filter((i) => i.rx || needsRx(i.id));
+  const blocked = (rxItems.length > 0 && !rx) || (!!rx && !consent); // prescription-only medicines never go out without a photo
   const broadcast = async () => {
-    if (!items.length || busy) return;
+    if (!items.length || busy || blocked) return;
+    if (!area.trim()) { router.push('/location'); return; } // pharmacies are matched by area, so we need one
     setBusy(true);
     try {
-      const r = await backend.create({ items, area, hasRx: !!rx, rxImage: rx });
+      const r = await backend.create({ items, area, hasRx: !!rx, rxImage: rx, customerRef: account?.ref });
       setReqId(r.id);
+      if (refillId) { advanceRefill(refillId); setRefillId(undefined); }
       router.replace('/radar');
     } finally { setBusy(false); }
   };
@@ -45,6 +54,16 @@ export default function PrescriptionScreen() {
         <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 14, color: MUTED, lineHeight: 20 }}>
           Pharmacies check it before they accept. Plain over-the-counter items can skip this step.
         </Text>
+        {items.some((i) => i.custom) && !rx && (
+          <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED }}>Items you asked for by name: if one needs a prescription, the pharmacy will tell you before you collect.</Text>
+        )}
+        {rxItems.length > 0 && (
+          <View accessibilityRole="alert" style={{ padding: 12, borderRadius: 12, backgroundColor: 'rgb(255,232,214)', gap: 4 }}>
+            <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 13, color: '#8a3b12' }}>A prescription is needed for:</Text>
+            {rxItems.map((i) => <Text key={i.id} style={{ fontFamily: 'Inter_400Regular', fontSize: 13, color: '#8a3b12' }}>• {i.name}</Text>)}
+            <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, color: '#8a3b12' }}>These are usually sold only on a doctor's prescription. Add a clear photo, or remove them from the request.</Text>
+          </View>
+        )}
         {rx ? (
           <View style={{ gap: 10 }}>
             <Image source={{ uri: `data:image/jpeg;base64,${rx}` }} resizeMode="contain" style={{ width: '100%', height: 240, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: 'rgb(221,229,221)' }} />
@@ -57,8 +76,15 @@ export default function PrescriptionScreen() {
           </View>
         )}
         {!!err && <Text style={{ color: '#b3261e', fontFamily: 'Inter_400Regular', fontSize: 13 }}>{err}</Text>}
+        {!!rx && (
+          <Pressable onPress={() => setConsent((c) => !c)} accessibilityRole="checkbox" accessibilityState={{ checked: consent }} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+            <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: INK, backgroundColor: consent ? INK : '#fff', alignItems: 'center', justifyContent: 'center' }}>{consent && <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>✓</Text>}</View>
+            <Text style={{ flex: 1, fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED, lineHeight: 17 }}>I agree to share this prescription photo with nearby pharmacies, only to fill this order. It is not used for anything else. Delivery is not available for prescription orders yet: you collect in person.</Text>
+          </Pressable>
+        )}
         <View style={{ flex: 1 }} />
-        <PrimaryButton label={rx ? 'Broadcast with prescription' : 'Broadcast without prescription'} disabled={busy || !items.length} onPress={broadcast} />
+        <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED, textAlign: 'center' }}>Nearby pharmacies see your prescription photo while they decide whether to accept. {ROLE_LINE}</Text>
+        <PrimaryButton label={blocked ? (rx ? 'Tick the consent to continue' : 'Add a prescription to continue') : rx ? 'Send to nearby pharmacies' : 'Send to nearby pharmacies'} disabled={busy || !items.length || blocked} onPress={broadcast} />
       </View>
     </View>
   );

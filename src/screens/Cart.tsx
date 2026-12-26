@@ -6,6 +6,7 @@ import { LinearGradient } from '../ui';
 import { useGo } from '../nav';
 import { useRouter } from 'expo-router';
 import { useApp } from '../state';
+import { NOT_ADVICE } from '../brand';
 
 export default function CartScreen() {
   const go = useGo();
@@ -29,8 +30,8 @@ export default function CartScreen() {
 )}</View>
 <View style={{"flexGrow":1,"flexDirection":"column","rowGap":4,"columnGap":4}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":15}}>{it.name}</Text>
 <Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{it.pack}</Text></View>
-<View style={{"flexShrink":0,"flexDirection":"column","alignItems":"flex-end","rowGap":4,"columnGap":4}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":15}}>{`₹${it.mrp * it.qty}`}</Text>
-<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{it.qty > 1 ? `${it.qty} × ₹${it.mrp}` : ""}</Text></View></View>
+<View style={{"flexShrink":0,"flexDirection":"column","alignItems":"flex-end","rowGap":4,"columnGap":4}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":15}}>{""}</Text>
+<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{""}</Text></View></View>
 <View style={{"flexDirection":"row","alignItems":"center","justifyContent":"space-between"}}><View style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"borderTopWidth":1,"borderTopColor":"rgb(221, 229, 221)","borderStyle":"solid","borderRightWidth":1,"borderRightColor":"rgb(221, 229, 221)","borderBottomWidth":1,"borderBottomColor":"rgb(221, 229, 221)","borderLeftWidth":1,"borderLeftColor":"rgb(221, 229, 221)","flexDirection":"row","alignItems":"center"}}><Pressable accessibilityLabel={`Decrease quantity of ${it.name}`} onPress={() => setQty(it.id, it.qty - 1)} accessibilityRole="button" style={{"width":44,"height":44,"flexDirection":"row","alignItems":"center","justifyContent":"center","backgroundColor":"transparent"}}><Svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#143825" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Path d="M5 12h14"/></Svg></Pressable>
 <Text style={{"width":28,"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":15,"textAlign":"center"}}>{it.qty}</Text>
 <Pressable accessibilityLabel={`Increase quantity of ${it.name}`} onPress={() => setQty(it.id, it.qty + 1)} accessibilityRole="button" style={{"width":44,"height":44,"flexDirection":"row","alignItems":"center","justifyContent":"center","backgroundColor":"transparent"}}><Svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#143825" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Path d="M12 5v14M5 12h14"/></Svg></Pressable></View>
@@ -45,7 +46,8 @@ export default function CartScreen() {
 <Text style={{"flexGrow":1,"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":14}}>{"Pickup at pharmacy"}</Text>
 <Svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#55615a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Path d="M9 6l6 6-6 6"/></Svg></Pressable>
 <View style={{"marginTop":"auto","flexDirection":"column","rowGap":10,"columnGap":10}}><View style={{"flexDirection":"row","justifyContent":"space-between"}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":15}}>{"Medicines at MRP"}</Text>
-<Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":15}}>{`₹${total}`}</Text></View>
-<Pressable onPress={onBroadcast} accessibilityRole="button" style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","boxShadow":"rgba(232, 122, 62, 0.42) 0px 10px 22px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(255, 162, 92)","rgb(232, 122, 62)","rgb(224, 103, 44)"]} locations={[0,0.55,1]} start={{x:0.146,y:0.146}} end={{x:0.854,y:0.854}} style={StyleSheet.absoluteFill}/><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{"Broadcast request"}</Text></Pressable></View></View></View>
+<Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":15}}>{"Set by pharmacy"}</Text></View>
+<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12,"textAlign":"center"}}>{"Price is set by the pharmacy at the counter. " + NOT_ADVICE}</Text>
+<Pressable onPress={onBroadcast} accessibilityRole="button" style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","boxShadow":"rgba(232, 122, 62, 0.42) 0px 10px 22px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(255, 162, 92)","rgb(232, 122, 62)","rgb(224, 103, 44)"]} locations={[0,0.55,1]} start={{x:0.146,y:0.146}} end={{x:0.854,y:0.854}} style={StyleSheet.absoluteFill}/><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{"Send to nearby pharmacies"}</Text></Pressable></View></View></View>
   );
 }

@@ -54,7 +54,7 @@ const wait = (p, t, ms=15000) => p.waitForFunction((t) => document.body.innerTex
   await ph.getByText(/Accept|I have it/i).first().click(); await ph.waitForTimeout(1000);
   console.log('pharmacy confirm:', await T(ph));
   await ph.getByText('Send my offer').click(); await ph.waitForTimeout(1500);
-  ok(await wait(p, 'Krishna Medicals', 15000), 'customer sees pharmacy offer');
+  ok(await wait(p, 'Demo Pharmacy (you)', 15000), 'customer sees pharmacy offer');
   console.log('customer:', await T(p)); await p.screenshot({ path: 'offers.png' });
   const o = await T(p);
   // customer picks the offer

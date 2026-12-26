@@ -2,7 +2,10 @@
 // LocalBackend keeps everything on the device (and syncs browser tabs), so the app works with no setup.
 // A Supabase backend plugs into the same interface (see ./supabase.ts once the project exists).
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { SupabaseClient } from '@supabase/supabase-js';
+import { BACKEND_LOCAL, DEMO, SIM_PHARMACIES } from './config';
+import { callFunction, sb } from './supabase';
+import { PERSONAS, chatReply, decide, kmBetween } from './sim/personas';
 
 export type Item = { id: string; name: string; pack: string; unit: string; mrp: number; qty: number; rx?: boolean; custom?: boolean };
 export type Status = 'open' | 'held' | 'paid' | 'collected' | 'expired' | 'unmatched' | 'rx_rejected' | 'cancelled';
@@ -33,20 +36,30 @@ export type Req = {
   rxImage?: string; // small base64 JPEG; prototype only, moves to private storage with sign-in
   rating?: number;
   remarks?: string;
-  customerRef?: string; // opaque account id, set when the customer is signed in
+  customerRef?: string; // account id, set when the customer is signed in (never shown to pharmacies)
+  lat?: number; lng?: number; // where the customer is; pharmacies only ever get these rounded to ~1 km
+  needsRefund?: boolean; // money arrived after the hold ended
 };
+export type DeliveryInfo = { status: string; trackingUrl?: string; courierName?: string; courierPhone?: string; provider: string };
+export type CreateInput = { items: Item[]; area: string; hasRx: boolean; rxImage?: string; customerRef?: string; lat?: number; lng?: number };
 
 export const PLATFORM_FEE = 15;
 export const BROADCAST_SECONDS = 180;
 export const PAY_SECONDS = 300;
-export const DELIVERY_FEE = 40; // paid to the delivery partner; placeholder until partners are onboarded
+export const DELIVERY_FEE = 40; // the partner's fee passed through to the customer; must equal mediship_config.delivery_fee_inr
 export const OFFER_WINDOW_MIN = 10;
-const DEMO = ['Krishna Medicals', 'Sri Balaji Pharmacy', 'Annai Medicals'];
+export const MATCH_RADIUS_KM = 5;       // must equal mediship_config.match_radius_km
+export const DEMO_PHARMACY_NAME = 'Demo Pharmacy (you)'; // the pharmacy app's name in demo mode
 
 export interface Backend {
-  create(input: { items: Item[]; area: string; hasRx: boolean; rxImage?: string; customerRef?: string }): Promise<Req>;
+  create(input: CreateInput): Promise<Req>;
   listMine(customerRef: string): Promise<Req[]>; // order history for a signed-in account, newest first
-  get(id: string): Promise<Req | undefined>;
+  get(id: string, as?: 'pharmacy'): Promise<Req | undefined>;
+  // delivery
+  setDeliveryDetails(id: string, d: { name: string; phone: string; address: string; lat: number; lng: number }): Promise<string | null>; // error text or null
+  delivery(id: string): Promise<DeliveryInfo | undefined>;
+  bookCourier(id: string, billInr: number): Promise<string | null>; // pharmacy: error text or null
+  rxUrl(r: Req): Promise<string | undefined>; // viewable address for the prescription photo
   listOpen(): Promise<Req[]>;
   listHeld(pharmacy: string): Promise<Req[]>; // held (awaiting payment) or paid (awaiting pickup)
   // pharmacy side
@@ -69,10 +82,23 @@ export interface Backend {
 
 const KEY = 'mediship.requests.v2'; // key keeps the old prefix on purpose (existing demo data)
 
-const demoReply = (m: string) =>
-  /deliver/i.test(m) ? 'Yes, we can send it with a delivery partner for a small fee.'
-  : /ready|when|how long/i.test(m) ? 'Your order is packed and ready.'
-  : 'Sure, noted. We will keep it ready for you.';
+// Simulated pharmacies (demo mode only): each answers as its persona would, or not at all. See src/sim/personas.ts.
+const personaByName = (n?: string) => PERSONAS.find((p) => p.name === n);
+function runSims(b: Backend, r: Req) {
+  if (!SIM_PHARMACIES) return;
+  for (const p of PERSONAS) {
+    if (r.lat != null && kmBetween(r.lat, r.lng!, p.lat, p.lng) > MATCH_RADIUS_KM) continue; // too far to hear the broadcast
+    const d = decide(p, { id: r.id, hasRx: r.hasRx, items: r.items });
+    if (d.action === 'offer') setTimeout(() => { void b.makeOffer(r.id, p.name, d.holdMin); }, d.delayMs);
+    else if (d.action === 'reject_rx') setTimeout(() => { void b.rejectRx(r.id, p.name); }, d.delayMs);
+  }
+}
+function simChat(b: Backend, r: Req | undefined, body: string) {
+  const p = personaByName(r?.pharmacy);
+  if (!SIM_PHARMACIES || !r || !p) return;
+  const reply = chatReply(p, body);
+  if (reply) setTimeout(() => { void b.sendMessage(r.id, 'pharmacy', reply); }, 2500);
+}
 
 class LocalBackend implements Backend {
   private reqs = new Map<string, Req>();
@@ -113,7 +139,7 @@ class LocalBackend implements Backend {
       if (r.status === 'held' && r.payByAt && now > r.payByAt) r.status = 'expired';
     }
   }
-  async create(input: { items: Item[]; area: string; hasRx: boolean; rxImage?: string; customerRef?: string }) {
+  async create(input: CreateInput) {
     await this.ready;
     const now = Date.now();
     const r: Req = {
@@ -122,7 +148,7 @@ class LocalBackend implements Backend {
       area: input.area,
       hasRx: input.hasRx,
       rxImage: input.rxImage,
-      customerRef: input.customerRef,
+      customerRef: input.customerRef, lat: input.lat, lng: input.lng,
       fulfilment: 'pickup',
       deliveryFee: 0,
       total: input.items.reduce((s, i) => s + i.mrp * i.qty, 0),
@@ -134,14 +160,14 @@ class LocalBackend implements Backend {
     };
     this.reqs.set(r.id, r);
     this.emit();
-    // Demo pharmacy: with nobody else on the network yet, a pretend shop accepts after a few seconds.
-    // Switch off with EXPO_PUBLIC_DEMO_PHARMACY=off. A real pharmacy accepting first still wins.
-    if (process.env.EXPO_PUBLIC_DEMO_PHARMACY !== 'off') {
-      DEMO.forEach((n, i) => setTimeout(() => { void this.makeOffer(r.id, n, [30, 45, 20][i]); }, 6000 + i * 5000));
-    }
+    runSims(this, r);
     return r;
   }
-  async get(id: string) { await this.ready; this.sweep(); return this.reqs.get(id); }
+  async get(id: string, _as?: 'pharmacy') { await this.ready; this.sweep(); return this.reqs.get(id); }
+  async setDeliveryDetails() { return null; }
+  async delivery(id: string): Promise<DeliveryInfo | undefined> { const r = this.reqs.get(id); return r?.deliveryPartner ? { status: r.status === 'collected' ? 'delivered' : 'created', provider: 'demo', courierName: r.deliveryPartner } : undefined; }
+  async bookCourier(id: string) { const r = this.reqs.get(id); if (r) { r.deliveryPartner = 'Ravi K (demo courier)'; this.emit(); } return null; }
+  async rxUrl(r: Req) { return r.rxImage ? `data:image/jpeg;base64,${r.rxImage}` : undefined; }
   async listMine(ref: string) { await this.ready; this.sweep(); return [...this.reqs.values()].filter((r) => r.customerRef === ref).sort((a, b) => b.createdAt - a.createdAt); }
   async listOpen() { await this.ready; this.sweep(); return [...this.reqs.values()].filter((r) => r.status === 'open').sort((a, b) => b.createdAt - a.createdAt); }
   async listHeld(pharmacy: string) { await this.ready; this.sweep(); return [...this.reqs.values()].filter((r) => (r.status === 'held' || r.status === 'paid') && r.pharmacy === pharmacy); }
@@ -150,7 +176,8 @@ class LocalBackend implements Backend {
     const r = this.reqs.get(id);
     if (!r || r.status !== 'open' || Date.now() > r.broadcastEndsAt) return undefined;
     const list = (this.offers[id] ??= []);
-    const dist = Math.round((0.4 + (pharmacy.length * 7 % 21) / 10) * 10) / 10;
+    const per = personaByName(pharmacy);
+    const dist = r.lat != null && per ? kmBetween(r.lat, r.lng!, per.lat, per.lng) : Math.round((0.4 + (pharmacy.length * 7 % 21) / 10) * 10) / 10;
     const ex = list.find((o) => o.pharmacy === pharmacy);
     if (ex) ex.holdMin = holdMin; else list.push({ id: Math.random().toString(36).slice(2, 10), pharmacy, distanceKm: dist, holdMin });
     r.respondedCount = list.length; this.emit(); return r;
@@ -173,9 +200,7 @@ class LocalBackend implements Backend {
     await this.ready; const r = this.reqs.get(id); if (!r || !['held', 'paid', 'collected'].includes(r.status)) return;
     (this.msgs[id] ??= []).push({ id: Date.now() + Math.random(), sender, body: body.slice(0, 500), at: Date.now() });
     this.emit();
-    if (sender === 'customer' && r.pharmacy && DEMO.includes(r.pharmacy) && process.env.EXPO_PUBLIC_DEMO_PHARMACY !== 'off') {
-      setTimeout(() => { void this.sendMessage(id, 'pharmacy', demoReply(body)); }, 2500);
-    }
+    if (sender === 'customer') simChat(this, r, body);
   }
   async review(id: string, rating: number, remarks: string) { await this.ready; const r = this.reqs.get(id); if (r) { r.rating = rating; r.remarks = remarks; this.emit(); } }
   async rejectRx(id: string, pharmacy: string) {
@@ -187,7 +212,6 @@ class LocalBackend implements Backend {
     await this.ready; this.sweep(); const r = this.reqs.get(id);
     if (!r || r.status !== 'held') return r;
     r.status = 'paid'; r.pickupUntil = Date.now() + (r.holdMin ?? 30) * 60000;
-    if (r.fulfilment === 'delivery') r.deliveryPartner = 'Ravi K (demo partner)';
     this.emit(); return r;
   }
   async collect(id: string) { await this.ready; const r = this.reqs.get(id); if (r) { r.status = 'collected'; this.emit(); } return r; }
@@ -198,16 +222,14 @@ class LocalBackend implements Backend {
 
 // ---------------------------------------------------------------------------------------------
 // Supabase: lets a customer and a pharmacy on different phones match. The URL and publishable key are
-// public by design (row-level security guards the data). Override with EXPO_PUBLIC_SUPABASE_URL / _KEY,
+// public by design (row-level security guards the data). Override with EXPO_PUBLIC_SUPABASE_URL / _KEY (src/config.ts),
 // or set EXPO_PUBLIC_BACKEND=local to stay on-device.
-const SB_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://mmlkaxmerxbalxxreesw.supabase.co';
-const SB_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? 'sb_publishable_zex7tJySiCKdFgHfnnnilw_iDoGkLXM';
 
 type Row = {
   id: string; items: Item[]; area: string; has_rx: boolean; total: number; status: Status; pharmacy: string | null;
   pharmacy_distance_km: number | null; responded_count: number; nearby_count: number; created_at: string;
   broadcast_ends_at: string; pay_by_at: string | null; hold_min: number | null; pickup_until: string | null;
-  fulfilment: Fulfilment; delivery_fee: number; delivery_partner: string | null; rx_image: string | null; rating: number | null; remarks: string | null; customer_ref?: string | null;
+  fulfilment: Fulfilment; delivery_fee: number; delivery_partner: string | null; rx_image: string | null; rating: number | null; remarks: string | null; customer_ref?: string | null; lat?: number | null; lng?: number | null; needs_refund?: boolean | null;
 };
 const ms = (t: string | null) => (t ? new Date(t).getTime() : undefined);
 // Expiry is derived on the client from the timestamps, so polling needs one request, not two.
@@ -224,10 +246,11 @@ const toReq = (r: Row): Req => derive({
   broadcastEndsAt: ms(r.broadcast_ends_at)!, payByAt: ms(r.pay_by_at), holdMin: r.hold_min ?? undefined,
   pickupUntil: ms(r.pickup_until), fulfilment: r.fulfilment, deliveryFee: r.delivery_fee,
   deliveryPartner: r.delivery_partner ?? undefined, rxImage: r.rx_image ?? undefined, rating: r.rating ?? undefined, remarks: r.remarks ?? undefined, customerRef: r.customer_ref ?? undefined,
+  lat: r.lat ?? undefined, lng: r.lng ?? undefined, needsRefund: r.needs_refund ?? undefined,
 });
 
 class SupabaseBackend implements Backend {
-  private sb: SupabaseClient = createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  private sb: SupabaseClient = sb();
   private listeners = new Set<() => void>();
   constructor() {
     this.sb.channel('mediship-requests').on('postgres_changes', { event: '*', schema: 'public', table: 'mediship_requests' }, () => this.emit()).subscribe();
@@ -236,33 +259,66 @@ class SupabaseBackend implements Backend {
   }
   private emit() { this.listeners.forEach((l) => l()); }
   private async sweep() { await this.sb.rpc('mediship_sweep'); }
-  async create(input: { items: Item[]; area: string; hasRx: boolean; rxImage?: string; customerRef?: string }) {
+  // Prescription photos go to the private rx-images bucket (own folder) and the request keeps only the path.
+  private async uploadRx(id: string, rx: string, uid?: string): Promise<string> {
+    if (rx.startsWith('storage:') || DEMO || !uid) return rx;          // already uploaded (re-broadcast) or demo project
+    const bytes = Uint8Array.from(atob(rx), (c) => c.charCodeAt(0));
+    const path = `${uid}/${id}.jpg`;
+    const { error } = await this.sb.storage.from('rx-images').upload(path, bytes, { contentType: 'image/jpeg', upsert: true });
+    if (error) throw new Error('Could not upload the prescription photo: ' + error.message);
+    return 'storage:' + path;
+  }
+  async create(input: CreateInput) {
     const now = Date.now();
+    const id = Math.random().toString(36).slice(2, 8);
+    if (!DEMO && (input.lat == null || input.lng == null)) throw new Error('Set your delivery location on the map first, so nearby pharmacies can be found.');
+    const rx = input.rxImage ? await this.uploadRx(id, input.rxImage, input.customerRef) : null;
     const row = {
-      id: Math.random().toString(36).slice(2, 8), items: input.items, area: input.area, has_rx: input.hasRx, rx_image: input.rxImage ?? null, customer_ref: input.customerRef ?? null,
+      id, items: input.items, area: input.area, has_rx: input.hasRx, rx_image: rx, customer_ref: input.customerRef ?? null, lat: input.lat ?? null, lng: input.lng ?? null,
       total: input.items.reduce((s, i) => s + i.mrp * i.qty, 0), status: 'open', nearby_count: 18,
       broadcast_ends_at: new Date(now + BROADCAST_SECONDS * 1000).toISOString(),
     };
     const { data, error } = await this.sb.from('mediship_requests').insert(row).select().single();
     if (error) throw error;
-    if (process.env.EXPO_PUBLIC_DEMO_PHARMACY !== 'off') DEMO.forEach((n, i) => setTimeout(() => { void this.makeOffer(row.id, n, [30, 45, 20][i]); }, 6000 + i * 5000));
-    return toReq(data as Row);
+    const req = toReq(data as Row);
+    runSims(this, req);
+    return req;
   }
-  async get(id: string) {
+  async get(id: string, as?: 'pharmacy') {
+    if (as === 'pharmacy') { const { data } = await this.sb.rpc('mediship_pharmacy_request', { p_id: id }); return data ? toReq(data as Row) : undefined; }
     const { data } = await this.sb.from('mediship_requests').select().eq('id', id).maybeSingle();
     return data ? toReq(data as Row) : undefined;
+  }
+  async setDeliveryDetails(id: string, d: { name: string; phone: string; address: string; lat: number; lng: number }) {
+    const { error } = await this.sb.rpc('mediship_set_delivery_details', { p_id: id, p_name: d.name, p_phone: d.phone, p_address: d.address, p_lat: d.lat, p_lng: d.lng });
+    return error ? error.message : null;
+  }
+  async delivery(id: string): Promise<DeliveryInfo | undefined> {
+    const { data } = await this.sb.from('mediship_deliveries').select('status,tracking_url,courier_name,courier_phone,provider').eq('request_id', id).maybeSingle();
+    return data ? { status: data.status, trackingUrl: data.tracking_url ?? undefined, courierName: data.courier_name ?? undefined, courierPhone: data.courier_phone ?? undefined, provider: data.provider } : undefined;
+  }
+  async bookCourier(id: string, billInr: number) {
+    const r = await callFunction('create-delivery', { requestId: id, billInr });
+    return r.ok ? null : r.data?.error ?? 'Could not book the courier';
+  }
+  async rxUrl(r: Req) {
+    if (!r.rxImage) return undefined;
+    if (!r.rxImage.startsWith('storage:')) return `data:image/jpeg;base64,${r.rxImage}`;
+    const { data } = await this.sb.storage.from('rx-images').createSignedUrl(r.rxImage.slice(8), 300);   // five minutes, then it stops working
+    return data?.signedUrl;
   }
   async listMine(ref: string) {
     const cols = 'id,items,area,has_rx,total,status,pharmacy,pharmacy_distance_km,responded_count,nearby_count,created_at,broadcast_ends_at,pay_by_at,hold_min,pickup_until,fulfilment,delivery_fee,delivery_partner,rating,remarks,customer_ref';
     const { data } = await this.sb.from('mediship_requests').select(cols).eq('customer_ref', ref).order('created_at', { ascending: false }).limit(50);
     return ((data ?? []) as unknown as Row[]).map(toReq);
   }
+  // Pharmacies never read the requests table: these functions return only open requests near them, without account id or exact location.
   async listOpen() {
-    const { data } = await this.sb.from('mediship_requests').select().eq('status', 'open').gt('broadcast_ends_at', new Date().toISOString()).order('created_at', { ascending: false });
+    const { data } = await this.sb.rpc('mediship_pharmacy_open');
     return ((data ?? []) as Row[]).map(toReq);
   }
   async listHeld(pharmacy: string) {
-    const { data } = await this.sb.from('mediship_requests').select().in('status', ['held', 'paid']).eq('pharmacy', pharmacy);
+    const { data } = await this.sb.rpc('mediship_pharmacy_held', { p_pharmacy: pharmacy });
     return ((data ?? []) as Row[]).map(toReq);
   }
   private one(data: unknown) { const r = data as Row | null; return r && r.id ? toReq(r) : undefined; }
@@ -279,10 +335,7 @@ class SupabaseBackend implements Backend {
   }
   async sendMessage(id: string, sender: 'customer' | 'pharmacy', body: string) {
     await this.sb.rpc('mediship_send_message', { p_id: id, p_sender: sender, p_body: body });
-    if (sender === 'customer' && process.env.EXPO_PUBLIC_DEMO_PHARMACY !== 'off') {
-      const r = await this.get(id);
-      if (r?.pharmacy && DEMO.includes(r.pharmacy)) setTimeout(() => { void this.sendMessage(id, 'pharmacy', demoReply(body)); }, 2500);
-    }
+    if (sender === 'customer' && SIM_PHARMACIES) simChat(this, await this.get(id), body);
   }
   async review(id: string, rating: number, remarks: string) { await this.sb.rpc('mediship_review', { p_id: id, p_rating: rating, p_remarks: remarks }); }
   async rejectRx(id: string, pharmacy: string) { const { data } = await this.sb.rpc('mediship_reject_rx', { p_id: id, p_pharmacy: pharmacy }); return this.one(data); }
@@ -294,4 +347,4 @@ class SupabaseBackend implements Backend {
   subscribe(cb: () => void) { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; }
 }
 
-export const backend: Backend = process.env.EXPO_PUBLIC_BACKEND === 'local' ? new LocalBackend() : new SupabaseBackend();
+export const backend: Backend = BACKEND_LOCAL ? new LocalBackend() : new SupabaseBackend();

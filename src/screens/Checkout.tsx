@@ -5,28 +5,43 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from '../ui';
 import { useGo } from '../nav';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { DEMO_PAYMENTS, PAYMENTS_TEST } from '../config';
+import { useAuth } from '../auth';
+import { startPayment } from '../payments';
 import { mmss, useApp, useMyRequest } from '../state';
 import { PLATFORM_FEE, DELIVERY_FEE, Fulfilment, backend } from '../backend';
 
 export default function CheckoutScreen() {
   const go = useGo();
   const router = useRouter();
+  const { reqId, setReqId, area } = useApp();
   const { req, now } = useMyRequest();
-  const { area } = useApp();
+  const { profile, activeAddress } = useAuth();
+  const { order } = useLocalSearchParams<{ order?: string }>();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => { if (order && order !== reqId) setReqId(order); }, [order]); // coming back from the payment page
   const grand = PLATFORM_FEE + (req?.deliveryFee ?? 0);
   const rxPickupOnly = !!req?.hasRx || !!req?.items.some((i) => i.custom); // unclassified, asked-by-name items are collected in person too // v1: prescription orders are collected in person so the pharmacist can check the Rx
   const choose = (f: Fulfilment) => { if (f === "delivery" && rxPickupOnly) return; if (req && req.fulfilment !== f) void backend.setFulfilment(req.id, f); };
   useEffect(() => {
     if (req?.status === 'expired') router.replace('/hold-expired');
+    if (req?.status === 'paid') router.replace('/collect');   // set by the gateway's signed webhook
   }, [req?.status]);
-  // Payment is simulated for now: tap to succeed, long-press to preview a failed payment.
+  // Demo mode: tap to succeed, long-press to preview a failed payment. Real mode: open the gateway's page and wait for its confirmation.
   const pay = async (ok: boolean) => {
-    if (!req) return;
-    if (!ok) return router.push('/pay-failed');
-    const r = await backend.pay(req.id);
-    if (r?.status === 'paid') router.replace('/collect');
-    else router.replace('/hold-expired');
+    if (!req || busy) return;
+    if (DEMO_PAYMENTS) {
+      if (!ok) return router.push('/pay-failed');
+      const r = await backend.pay(req.id);
+      if (r?.status === 'paid') router.replace('/collect');
+      else router.replace('/hold-expired');
+      return;
+    }
+    setBusy(true); setErr('');
+    const e = await startPayment(req, profile, activeAddress);
+    if (e) { setErr(e); setBusy(false); }
   };
   if (!req) return null;
   return (
@@ -53,7 +68,7 @@ export default function CheckoutScreen() {
 <View style={{"flexDirection":"row","justifyContent":"space-between"}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":18}}>{"Total"}</Text>
 <Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":18}}>{`₹${grand.toFixed(2)}`}</Text></View>
 <Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{"You pay the pharmacy for the medicines at MRP when you collect. The fee above covers matching only."}</Text>
-<View style={{"marginTop":"auto","flexDirection":"column","rowGap":10,"columnGap":10}}><Pressable onPress={() => pay(true)} onLongPress={() => pay(false)} accessibilityRole="button" style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","boxShadow":"rgba(232, 122, 62, 0.42) 0px 10px 22px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(255, 162, 92)","rgb(232, 122, 62)","rgb(224, 103, 44)"]} locations={[0,0.55,1]} start={{x:0.146,y:0.146}} end={{x:0.854,y:0.854}} style={StyleSheet.absoluteFill}/><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{`Pay ₹${grand} via UPI`}</Text></Pressable>
-<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12,"textAlign":"center"}}>{"Demo payment: no real money moves in this version"}</Text><Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12,"textAlign":"center"}}>{"The pharmacy confirms the exact product and MRP when you collect. " + ROLE_LINE}</Text></View></View></View>
+<View style={{"marginTop":"auto","flexDirection":"column","rowGap":10,"columnGap":10}}><Pressable onPress={() => pay(true)} onLongPress={DEMO_PAYMENTS ? () => pay(false) : undefined} disabled={busy} accessibilityRole="button" style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","boxShadow":"rgba(232, 122, 62, 0.42) 0px 10px 22px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(255, 162, 92)","rgb(232, 122, 62)","rgb(224, 103, 44)"]} locations={[0,0.55,1]} start={{x:0.146,y:0.146}} end={{x:0.854,y:0.854}} style={StyleSheet.absoluteFill}/><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{busy ? 'Opening payment page…' : `Pay ₹${grand}`}</Text></Pressable>
+<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12,"textAlign":"center"}}>{DEMO_PAYMENTS ? "Demo payment: no real money moves in this version" : PAYMENTS_TEST ? "Test mode: the payment page uses test UPI and cards. No real money moves." : "Pay with UPI, card or netbanking on the secure payment page."}</Text>{err ? <Text accessibilityRole="alert" style={{color:"rgb(160, 40, 20)",fontFamily:"Inter_600SemiBold",fontSize:13,textAlign:"center"}}>{err}</Text> : null}{busy && !DEMO_PAYMENTS ? <Text style={{color:"rgb(85, 97, 90)",fontFamily:"Inter_400Regular",fontSize:12,textAlign:"center"}}>{"Waiting for the payment confirmation…"}</Text> : null}<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12,"textAlign":"center"}}>{"The pharmacy confirms the exact product and MRP when you collect. " + ROLE_LINE}</Text></View></View></View>
   );
 }

@@ -8,13 +8,15 @@ import { Platform, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppProvider } from '../state';
 import { AuthProvider, useAuth } from '../auth';
+import { PharmacyProvider } from '../pharmacies';
+import { DEMO, IS_PHARMACY_APP } from '../config';
 
 // Screens are designed on a 390pt-wide canvas. Every phone width (Galaxy S24 is ~360pt) scales that
 // canvas to fit, so nothing overflows or leaves gaps; height stretches to fill the real screen.
 const DESIGN_W = 390;
 const MAX_W = 430;
 
-const IS_PHARMACY = process.env.EXPO_PUBLIC_VARIANT === 'pharmacy';
+const IS_PHARMACY = IS_PHARMACY_APP;
 
 // Desktop web: show the phone-sized app in a centred frame next to a short brand panel.
 function DesktopPanel() {
@@ -30,7 +32,7 @@ function DesktopPanel() {
           : 'The first licensed pharmacy that has your medicine says yes. Sortit only connects you; the pharmacy sells.'}
       </Text>
       <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 12, color: '#8a948d', marginTop: 24 }}>
-        Version 1 prototype. Demo payments only. Over-the-counter and prescription items are checked by the pharmacy.
+        {DEMO ? 'Demo mode: pretend payments and simulated pharmacies. ' : 'Payments run in test mode until go-live. '}Over-the-counter and prescription items are checked by the pharmacy.
       </Text>
     </View>
   );
@@ -69,7 +71,7 @@ function Inner({ frameH, scale, children }: { frameH: number; scale: number; chi
 }
 
 // Customer app: everything except the welcome, login, sign-up and OTP screens needs an account.
-const PUBLIC = new Set(['', 'login', 'signup', 'otp']);
+const PUBLIC = new Set(['', 'login', 'signup', 'otp', 'admin']);
 function Guard({ children }: { children: React.ReactNode }) {
   const { ready, account } = useAuth();
   const seg = useSegments();
@@ -90,11 +92,13 @@ export default function RootLayout() {
       <Frame>
         <StatusBar style="light" />
         <AuthProvider>
-          <AppProvider>
-            <Guard>
-              <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
-            </Guard>
-          </AppProvider>
+          <PharmacyProvider>
+            <AppProvider>
+              <Guard>
+                <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
+              </Guard>
+            </AppProvider>
+          </PharmacyProvider>
         </AuthProvider>
       </Frame>
     </SafeAreaProvider>

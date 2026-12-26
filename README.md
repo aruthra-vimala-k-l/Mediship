@@ -1,4 +1,4 @@
-# MediShip
+# Sortit
 
 Find a medicine nearby, fast. Broadcast a request and the first pharmacy that has it accepts.
 
@@ -13,7 +13,7 @@ npx expo start          # press w for web, or scan the QR code with Expo Go
 Web: open two tabs. Tab 1 is the customer (`/cart`, tap Broadcast request). Tab 2 is a pharmacy (`/pharmacy/request`, Accept, pick a hold, Confirm and hold). Back in tab 1 you get "Pharmacy found!", then pay and collect.
 On your own, a pretend pharmacy (Krishna Medicals) accepts after 7 seconds. Turn it off with `EXPO_PUBLIC_DEMO_PHARMACY=off`.
 Payment is simulated: tap Pay to succeed, long-press Pay to preview the failed-payment screen.
-Requests live in Supabase (project `MediShip`), so a customer and a pharmacy on two different phones really match. Set `EXPO_PUBLIC_BACKEND=local` to keep everything on-device instead.
+Requests live in Supabase (Supabase project, still named `MediShip` internally; tables keep the `mediship_` prefix), so a customer and a pharmacy on two different phones really match. Set `EXPO_PUBLIC_BACKEND=local` to keep everything on-device instead.
 
 ## Status
 - All 23 wireframe screens are ported (customer flow, pharmacy flow, failure states).

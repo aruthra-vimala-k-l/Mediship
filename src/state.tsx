@@ -10,7 +10,7 @@ type Ctx = {
   phone: string; setPhone(p: string): void;
   area: string; setArea(a: string): void;
   pharmacyName: string; setPharmacyName(n: string): void;
-  items: Item[]; loadItems(items: Item[]): void; addItem(m: Med): void; setQty(id: string, qty: number): void; remove(id: string): void; resetCart(): void;
+  items: Item[]; loadItems(items: Item[]): void; addItem(m: Med): void; addCustom(name: string): void; setQty(id: string, qty: number): void; remove(id: string): void; resetCart(): void;
   reqId?: string; setReqId(id?: string): void;
   refillId?: string; setRefillId(id?: string): void; // set while an order started from a monthly refill plan is being placed
   rx?: string; setRx(v?: string): void; // prescription photo (base64 JPEG), optional
@@ -23,7 +23,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [, setName] = useState('');
   const [phone, setPhone] = useState('');
   const name = auth.profile.name;
-  const [area, setArea] = useState('Anna Nagar, Chennai');
+  const [area, setArea] = useState('');
   const [pharmacyName, setPharmacyName] = useState('Krishna Medicals');
   const [items, setItems] = useState<Item[]>([]);
   const [reqId, setReqId] = useState<string | undefined>();
@@ -37,7 +37,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     remove: (id) => setItems((a) => a.filter((i) => i.id !== id)),
     loadItems: (list) => { setRx(undefined); setItems(list.map((i) => ({ ...i }))); },
     resetCart: () => { setItems([]); setRx(undefined); },
-    addItem: (m) => setItems((a) => a.some((i) => i.id === m.id) ? a.map((i) => (i.id === m.id ? { ...i, qty: Math.min(20, i.qty + 1) } : i)) : [...a, { id: m.id, name: m.name, pack: packLabel(m), unit: m.unit, mrp: m.mrp, qty: 1 }]),
+    addItem: (m) => setItems((a) => a.some((i) => i.id === m.id) ? a.map((i) => (i.id === m.id ? { ...i, qty: Math.min(20, i.qty + 1) } : i)) : [...a, { id: m.id, name: m.name, pack: packLabel(m), unit: m.unit, mrp: m.mrp, qty: 1, ...(m.rx ? { rx: true } : {}) }]),
+    addCustom: (nm) => { const clean = nm.replace(/\s+/g, ' ').slice(0, 60); if (!clean) return; setItems((a) => a.some((i) => i.name.toLowerCase() === clean.toLowerCase()) ? a : [...a, { id: 'custom-' + clean.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: clean, pack: 'Pharmacy to confirm', unit: 'item', mrp: 0, qty: 1, custom: true }]); },
   }), [name, phone, area, pharmacyName, items, reqId, refillId, rx]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

@@ -4,7 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-export type Item = { id: string; name: string; pack: string; unit: string; mrp: number; qty: number };
+export type Item = { id: string; name: string; pack: string; unit: string; mrp: number; qty: number; rx?: boolean; custom?: boolean };
 export type Status = 'open' | 'held' | 'paid' | 'collected' | 'expired' | 'unmatched' | 'rx_rejected' | 'cancelled';
 
 export type Fulfilment = 'pickup' | 'delivery';
@@ -67,7 +67,7 @@ export interface Backend {
   subscribe(cb: () => void): () => void;
 }
 
-const KEY = 'mediship.requests.v2';
+const KEY = 'mediship.requests.v2'; // key keeps the old prefix on purpose (existing demo data)
 
 const demoReply = (m: string) =>
   /deliver/i.test(m) ? 'Yes, we can send it with a delivery partner for a small fee.'

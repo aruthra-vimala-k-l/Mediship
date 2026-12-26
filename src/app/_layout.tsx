@@ -20,14 +20,14 @@ const IS_PHARMACY = process.env.EXPO_PUBLIC_VARIANT === 'pharmacy';
 function DesktopPanel() {
   return (
     <View style={{ flex: 1, maxWidth: 420, justifyContent: 'center', paddingRight: 48 }}>
-      <Text style={{ fontFamily: 'BricolageGrotesque_800ExtraBold', fontSize: 44, color: '#143825', letterSpacing: -1 }}>MediShip</Text>
+      <Text style={{ fontFamily: 'BricolageGrotesque_800ExtraBold', fontSize: 44, color: '#143825', letterSpacing: -1 }}>Sortit</Text>
       <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 20, color: '#e0763a', marginTop: 8 }}>
         {IS_PHARMACY ? 'Pharmacy app' : 'Ask every pharmacy near you at once.'}
       </Text>
       <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: '#55615a', marginTop: 14 }}>
         {IS_PHARMACY
           ? 'See live requests from people nearby and say "I have it" in one tap. You stay the seller: you check, bill at MRP and hand over.'
-          : 'The first licensed pharmacy that has your medicine says yes. MediShip only connects you; the pharmacy sells.'}
+          : 'The first licensed pharmacy that has your medicine says yes. Sortit only connects you; the pharmacy sells.'}
       </Text>
       <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 12, color: '#8a948d', marginTop: 24 }}>
         Version 1 prototype. Demo payments only. Over-the-counter and prescription items are checked by the pharmacy.

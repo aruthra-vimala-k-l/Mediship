@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "MediShip",
+    "name": "Sortit",
     "slug": "mediship",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -23,13 +23,13 @@
       "bundler": "metro",
       "output": "single"
     },
-    "scheme": "mediship",
+    "scheme": "sortit",
     "plugins": [
       "expo-router",
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "MediShip uses your location to find pharmacies near you."
+          "locationWhenInUsePermission": "Sortit uses your location to find pharmacies near you."
         }
       ],
       [

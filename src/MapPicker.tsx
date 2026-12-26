@@ -12,6 +12,7 @@ const html = (lat: number, lng: number) => `<!doctype html><html><head><meta nam
 <body><div id="m"></div><svg class="pin" id="pin" viewBox="0 0 34 44"><path d="M17 43C8 31 2 25 2 16a15 15 0 0 1 30 0c0 9-6 15-15 27z" fill="#143825"/><circle cx="17" cy="16" r="6" fill="#ffab66"/></svg><div class="sh"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+if(!window.L){document.getElementById('pin').style.display='none';document.getElementById('m').innerHTML='<div style="font:14px sans-serif;color:#55615a;padding:24px;text-align:center">The map could not load (slow or no internet). Type your address in the box instead; pharmacies near it will still be asked.</div>';}else{
 var map=L.map('m',{zoomControl:false,attributionControl:true}).setView([${lat},${lng}],16);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
 function send(o){var s=JSON.stringify(o);if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(s);else parent.postMessage(s,'*');}
@@ -22,6 +23,7 @@ function recenter(a,b){map.setView([a,b],17)}
 window.addEventListener('message',function(e){try{var d=JSON.parse(e.data);if(d.recenter)recenter(d.lat,d.lng)}catch(_){}});
 document.addEventListener('message',function(e){try{var d=JSON.parse(e.data);if(d.recenter)recenter(d.lat,d.lng)}catch(_){}});
 send({ready:true});
+}
 </script></body></html>`;
 
 export default function MapPicker({ initial, target, onMove, height = 360 }: { initial: Picked; target?: Picked | null; onMove(p: Picked): void; height?: number }) {

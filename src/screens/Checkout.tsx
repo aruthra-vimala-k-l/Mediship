@@ -1,4 +1,5 @@
 // GENERATED from wireframe 12 by gen/gen.js, then hand-edited. Do not regenerate over edits.
+import { ROLE_LINE } from '../brand';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -14,7 +15,8 @@ export default function CheckoutScreen() {
   const { req, now } = useMyRequest();
   const { area } = useApp();
   const grand = PLATFORM_FEE + (req?.deliveryFee ?? 0);
-  const choose = (f: Fulfilment) => { if (req && req.fulfilment !== f) void backend.setFulfilment(req.id, f); };
+  const rxPickupOnly = !!req?.hasRx; // v1: prescription orders are collected in person so the pharmacist can check the Rx
+  const choose = (f: Fulfilment) => { if (f === "delivery" && rxPickupOnly) return; if (req && req.fulfilment !== f) void backend.setFulfilment(req.id, f); };
   useEffect(() => {
     if (req?.status === 'expired') router.replace('/hold-expired');
   }, [req?.status]);
@@ -35,7 +37,7 @@ export default function CheckoutScreen() {
 <View style={{"paddingTop":14,"paddingRight":14,"paddingBottom":14,"paddingLeft":14,"borderTopLeftRadius":12,"borderTopRightRadius":12,"borderBottomRightRadius":12,"borderBottomLeftRadius":12,"borderTopWidth":1,"borderTopColor":"rgb(221, 229, 221)","borderStyle":"solid","borderRightWidth":1,"borderRightColor":"rgb(221, 229, 221)","borderBottomWidth":1,"borderBottomColor":"rgb(221, 229, 221)","borderLeftWidth":1,"borderLeftColor":"rgb(221, 229, 221)","flexDirection":"row","alignItems":"center","rowGap":12,"columnGap":12,"backgroundColor":"rgb(255, 255, 255)"}}><Svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#143825" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-5h4v5"/></Svg>
 <View style={{"flexDirection":"column","rowGap":4,"columnGap":4}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":15}}>{req?.pharmacy ?? ""}</Text>
 <Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{req?.fulfilment === "delivery" ? `Delivery to ${area} · ${req?.pharmacyDistanceKm ?? 1.2} km away` : `Pickup · ${req?.pharmacyDistanceKm ?? 1.2} km · ${Math.round((req?.pharmacyDistanceKm ?? 1.2) * 12)} min walk`}</Text></View></View>
-<View style={{flexDirection:"row",gap:10}}><Pressable onPress={() => choose("pickup")} accessibilityRole="radio" style={{flex:1,padding:12,borderRadius:12,borderWidth:1.5,borderColor:req?.fulfilment==="pickup"?"rgb(20, 56, 37)":"rgb(221, 229, 221)",backgroundColor:req?.fulfilment==="pickup"?"rgb(233, 239, 232)":"#fff",gap:2}}><Text style={{fontFamily:"Inter_700Bold",fontSize:14,color:"rgb(18, 22, 26)"}}>{"I will collect"}</Text><Text style={{fontFamily:"Inter_400Regular",fontSize:12,color:"rgb(85, 97, 90)"}}>{"Free, at the pharmacy"}</Text></Pressable><Pressable onPress={() => choose("delivery")} accessibilityRole="radio" style={{flex:1,padding:12,borderRadius:12,borderWidth:1.5,borderColor:req?.fulfilment==="delivery"?"rgb(20, 56, 37)":"rgb(221, 229, 221)",backgroundColor:req?.fulfilment==="delivery"?"rgb(233, 239, 232)":"#fff",gap:2}}><Text style={{fontFamily:"Inter_700Bold",fontSize:14,color:"rgb(18, 22, 26)"}}>{"Delivery partner"}</Text><Text style={{fontFamily:"Inter_400Regular",fontSize:12,color:"rgb(85, 97, 90)"}}>{`+₹${DELIVERY_FEE} partner fee`}</Text></Pressable></View>
+<View style={{flexDirection:"row",gap:10}}><Pressable onPress={() => choose("pickup")} accessibilityRole="radio" style={{flex:1,padding:12,borderRadius:12,borderWidth:1.5,borderColor:req?.fulfilment==="pickup"?"rgb(20, 56, 37)":"rgb(221, 229, 221)",backgroundColor:req?.fulfilment==="pickup"?"rgb(233, 239, 232)":"#fff",gap:2}}><Text style={{fontFamily:"Inter_700Bold",fontSize:14,color:"rgb(18, 22, 26)"}}>{"I will collect"}</Text><Text style={{fontFamily:"Inter_400Regular",fontSize:12,color:"rgb(85, 97, 90)"}}>{"Free, at the pharmacy"}</Text></Pressable><Pressable onPress={() => choose("delivery")} disabled={rxPickupOnly} accessibilityRole="radio" accessibilityState={{disabled:rxPickupOnly}} style={{opacity:rxPickupOnly?0.45:1,flex:1,padding:12,borderRadius:12,borderWidth:1.5,borderColor:req?.fulfilment==="delivery"?"rgb(20, 56, 37)":"rgb(221, 229, 221)",backgroundColor:req?.fulfilment==="delivery"?"rgb(233, 239, 232)":"#fff",gap:2}}><Text style={{fontFamily:"Inter_700Bold",fontSize:14,color:"rgb(18, 22, 26)"}}>{"Delivery partner"}</Text><Text style={{fontFamily:"Inter_400Regular",fontSize:12,color:"rgb(85, 97, 90)"}}>{`+₹${DELIVERY_FEE} partner fee`}</Text></Pressable></View>{rxPickupOnly && <Text style={{color:"rgb(85, 97, 90)",fontFamily:"Inter_400Regular",fontSize:12}}>{"Prescription orders are collected in person so the pharmacist can check the prescription."}</Text>}
 <Text style={{"marginTop":8,"color":"rgb(18, 22, 26)","fontFamily":"BricolageGrotesque_700Bold","fontSize":16,"letterSpacing":-0.32}}>{"Bill details"}</Text>
 {(req?.items ?? []).map((it) => (
 <React.Fragment key={it.id}>
@@ -43,7 +45,7 @@ export default function CheckoutScreen() {
 <Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":14}}>{"At MRP"}</Text></View>
 </React.Fragment>
 ))}
-<View style={{"flexDirection":"column","rowGap":4,"columnGap":4}}><View style={{"flexDirection":"row","justifyContent":"space-between","rowGap":12,"columnGap":12}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":14}}>{"MediShip platform fee"}</Text>
+<View style={{"flexDirection":"column","rowGap":4,"columnGap":4}}><View style={{"flexDirection":"row","justifyContent":"space-between","rowGap":12,"columnGap":12}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":14}}>{"Sortit platform fee"}</Text>
 <Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_400Regular","fontSize":14}}>{`₹${PLATFORM_FEE.toFixed(2)}`}</Text></View>
 <Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{"Covers pharmacy matching and stock hold"}</Text></View>
 {req?.fulfilment === "delivery" ? <View style={{flexDirection:"row",justifyContent:"space-between"}}><Text style={{color:"rgb(18, 22, 26)",fontFamily:"Inter_400Regular",fontSize:14}}>{"Delivery partner fee"}</Text><Text style={{color:"rgb(18, 22, 26)",fontFamily:"Inter_400Regular",fontSize:14}}>{`₹${req.deliveryFee.toFixed(2)}`}</Text></View> : null}
@@ -52,6 +54,6 @@ export default function CheckoutScreen() {
 <Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":18}}>{`₹${grand.toFixed(2)}`}</Text></View>
 <Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12}}>{"You pay the pharmacy for the medicines at MRP when you collect. The fee above covers matching only."}</Text>
 <View style={{"marginTop":"auto","flexDirection":"column","rowGap":10,"columnGap":10}}><Pressable onPress={() => pay(true)} onLongPress={() => pay(false)} accessibilityRole="button" style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","boxShadow":"rgba(232, 122, 62, 0.42) 0px 10px 22px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(255, 162, 92)","rgb(232, 122, 62)","rgb(224, 103, 44)"]} locations={[0,0.55,1]} start={{x:0.146,y:0.146}} end={{x:0.854,y:0.854}} style={StyleSheet.absoluteFill}/><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{`Pay ₹${grand} via UPI`}</Text></Pressable>
-<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12,"textAlign":"center"}}>{"Demo payment: no real money moves in this version"}</Text></View></View></View>
+<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12,"textAlign":"center"}}>{"Demo payment: no real money moves in this version"}</Text><Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12,"textAlign":"center"}}>{"The pharmacy confirms the exact product and MRP when you collect. " + ROLE_LINE}</Text></View></View></View>
   );
 }

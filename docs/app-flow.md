@@ -1,4 +1,4 @@
-# MediShip customer app: user flow
+# Sortit customer app: user flow
 
 ```
 Welcome ──(signed in already)──────────────────────────────► Home

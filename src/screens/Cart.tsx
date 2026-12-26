@@ -6,6 +6,7 @@ import { LinearGradient } from '../ui';
 import { useGo } from '../nav';
 import { useRouter } from 'expo-router';
 import { useApp } from '../state';
+import { NOT_ADVICE } from '../brand';
 
 export default function CartScreen() {
   const go = useGo();
@@ -46,6 +47,7 @@ export default function CartScreen() {
 <Svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#55615a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{position:"relative"}}><Path d="M9 6l6 6-6 6"/></Svg></Pressable>
 <View style={{"marginTop":"auto","flexDirection":"column","rowGap":10,"columnGap":10}}><View style={{"flexDirection":"row","justifyContent":"space-between"}}><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":15}}>{"Medicines at MRP"}</Text>
 <Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_700Bold","fontSize":15}}>{"Set by pharmacy"}</Text></View>
-<Pressable onPress={onBroadcast} accessibilityRole="button" style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","boxShadow":"rgba(232, 122, 62, 0.42) 0px 10px 22px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(255, 162, 92)","rgb(232, 122, 62)","rgb(224, 103, 44)"]} locations={[0,0.55,1]} start={{x:0.146,y:0.146}} end={{x:0.854,y:0.854}} style={StyleSheet.absoluteFill}/><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{"Broadcast request"}</Text></Pressable></View></View></View>
+<Text style={{"color":"rgb(85, 97, 90)","fontFamily":"Inter_400Regular","fontSize":12,"textAlign":"center"}}>{"Price is set by the pharmacy at the counter. " + NOT_ADVICE}</Text>
+<Pressable onPress={onBroadcast} accessibilityRole="button" style={{"borderTopLeftRadius":10,"borderTopRightRadius":10,"borderBottomRightRadius":10,"borderBottomLeftRadius":10,"height":52,"flexShrink":0,"flexDirection":"row","alignItems":"center","justifyContent":"center","boxShadow":"rgba(232, 122, 62, 0.42) 0px 10px 22px","overflow":"hidden"}}><LinearGradient pointerEvents="none" colors={["rgb(255, 162, 92)","rgb(232, 122, 62)","rgb(224, 103, 44)"]} locations={[0,0.55,1]} start={{x:0.146,y:0.146}} end={{x:0.854,y:0.854}} style={StyleSheet.absoluteFill}/><Text style={{"color":"rgb(18, 22, 26)","fontFamily":"Inter_600SemiBold","fontSize":15}}>{"Send to nearby pharmacies"}</Text></Pressable></View></View></View>
   );
 }

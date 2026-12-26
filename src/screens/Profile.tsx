@@ -64,7 +64,7 @@ export default function ProfileScreen() {
           ))}
         </Card>
         <PrimaryButton ghost label="Log out" onPress={async () => { await signOut(); router.replace('/login'); }} />
-        <Text style={{ textAlign: 'center', fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED }}>MediShip v1 prototype</Text>
+        <Text style={{ textAlign: 'center', fontFamily: 'Inter_400Regular', fontSize: 12, color: MUTED }}>Sortit v1 prototype</Text>
       </ScrollView>
     </View>
   );

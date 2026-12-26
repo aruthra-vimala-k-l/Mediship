@@ -73,6 +73,12 @@ create or replace function mediship_my_pharmacy_name() returns text language sql
   select name from mediship_pharmacies where user_id = auth.uid() and status = 'approved' and licence_valid_until >= current_date
 $$;
 
+create or replace function mediship_my_pharmacy_id() returns uuid language sql stable security definer set search_path = public as $$
+  select id from mediship_pharmacies where user_id = auth.uid() and status = 'approved' and licence_valid_until >= current_date
+$$;
+-- Two live pharmacies may not share a display name (customers would not be able to tell them apart).
+create unique index if not exists mediship_pharmacies_name_approved_uq on mediship_pharmacies (lower(btrim(name))) where status = 'approved';
+
 create or replace function mediship_review_pharmacy(p_id uuid, p_status text, p_reason text default null) returns mediship_pharmacies
 language plpgsql security definer set search_path = public as $$
 declare r mediship_pharmacies;
@@ -105,6 +111,9 @@ create policy lic_read on storage.objects for select to authenticated
 alter table mediship_requests add column if not exists lat double precision;
 alter table mediship_requests add column if not exists lng double precision;
 alter table mediship_requests add column if not exists needs_refund boolean not null default false;
+-- Ownership is bound to the pharmacy account, never to its display name.
+alter table mediship_requests add column if not exists pharmacy_id uuid;
+alter table mediship_offers add column if not exists pharmacy_id uuid;
 
 create or replace function mediship_owns(p_id text) returns boolean language sql stable security definer set search_path = public as $$
   select mediship_flag('demo_open_access') or exists (select 1 from mediship_requests where id = p_id and customer_ref = auth.uid()::text)
@@ -118,7 +127,7 @@ $$;
 
 -- Is this order held by the signed-in approved pharmacy?
 create or replace function mediship_pharmacy_has(p_id text) returns boolean language sql stable security definer set search_path = public as $$
-  select mediship_my_pharmacy_name() is not null and exists (select 1 from mediship_requests where id = p_id and pharmacy = mediship_my_pharmacy_name())
+  select mediship_my_pharmacy_id() is not null and exists (select 1 from mediship_requests where id = p_id and pharmacy_id = mediship_my_pharmacy_id())
 $$;
 
 -- What a pharmacy is allowed to see of a request: no account id, location rounded to ~1 km.
@@ -137,7 +146,7 @@ create or replace function mediship_pharmacy_open() returns setof jsonb language
 $$;
 create or replace function mediship_pharmacy_held(p_pharmacy text default null) returns setof jsonb language sql stable security definer set search_path = public as $$
   select mediship_pharmacy_view(r) from mediship_requests r
-   where r.status in ('held', 'paid') and r.pharmacy = case when mediship_flag('demo_pharmacies') then p_pharmacy else mediship_my_pharmacy_name() end
+   where r.status in ('held', 'paid') and case when mediship_flag('demo_pharmacies') then r.pharmacy = p_pharmacy else (mediship_my_pharmacy_id() is not null and r.pharmacy_id = mediship_my_pharmacy_id()) end
 $$;
 create or replace function mediship_pharmacy_request(p_id text) returns jsonb language sql stable security definer set search_path = public as $$
   select mediship_pharmacy_view(r) from mediship_requests r where r.id = p_id and (
@@ -180,7 +189,7 @@ create policy req_insert_demo on mediship_requests for insert to anon, authentic
   with check (mediship_flag('demo_open_access') and status = 'open' and pharmacy is null);
 
 create policy offers_read on mediship_offers for select to anon, authenticated using (
-  mediship_flag('demo_open_access') or (pharmacy = mediship_my_pharmacy_name() and mediship_my_pharmacy_name() is not null)
+  mediship_flag('demo_open_access') or (pharmacy_id is not null and pharmacy_id = mediship_my_pharmacy_id())
   or exists (select 1 from mediship_requests r where r.id = request_id and r.customer_ref = auth.uid()::text));
 create policy messages_read on mediship_messages for select to anon, authenticated using (
   mediship_flag('demo_open_access')
@@ -226,7 +235,7 @@ begin
   select (p_fulfilment = 'delivery' and not has_rx) into want_delivery from mediship_requests where id = p_id;  -- Rx orders are pickup only
   update mediship_requests
      set status = 'held', pharmacy = o.pharmacy, pharmacy_distance_km = o.distance_km, hold_min = o.hold_min,
-         pay_by_at = now() + interval '5 minutes',
+         pay_by_at = now() + interval '5 minutes', pharmacy_id = o.pharmacy_id,
          fulfilment = case when want_delivery then 'delivery' else 'pickup' end,
          delivery_fee = case when want_delivery then mediship_num('delivery_fee_inr', 40) else 0 end
    where id = p_id and status = 'open' returning * into r;
@@ -269,15 +278,20 @@ begin
   end if;
   select * into r from mediship_requests where id = p_id and status = 'open' and now() < broadcast_ends_at;
   if r.id is null then return null; end if;
-  select * into ph from mediship_pharmacies where name = nm and status = 'approved' order by (user_id = auth.uid()) desc limit 1;
+  if mediship_flag('demo_pharmacies') then
+    select * into ph from mediship_pharmacies where name = nm and status = 'approved' limit 1;
+  else
+    select * into ph from mediship_pharmacies where id = mediship_my_pharmacy_id();
+  end if;
   if not mediship_flag('demo_pharmacies') then          -- only nearby pharmacies may answer
     if r.lat is null or ph.lat is null or mediship_km(r.lat, r.lng, ph.lat, ph.lng) > mediship_num('match_radius_km', 5) then return null; end if;
   end if;
   if r.lat is not null and ph.lat is not null then d := mediship_km(r.lat, r.lng, ph.lat, ph.lng);
   else d := round((0.4 + (abs(hashtext(nm)) % 21) / 10.0)::numeric, 1);   -- demo only: no location on one side
   end if;
-  insert into mediship_offers (request_id, pharmacy, distance_km, hold_min) values (p_id, nm, d, p_hold_min)
-  on conflict (request_id, pharmacy) do update set hold_min = excluded.hold_min;
+  insert into mediship_offers (request_id, pharmacy, pharmacy_id, distance_km, hold_min) values (p_id, nm, ph.id, d, p_hold_min)
+  on conflict (request_id, pharmacy) do update set hold_min = excluded.hold_min
+   where mediship_offers.pharmacy_id is not distinct from excluded.pharmacy_id;
   update mediship_requests set responded_count = (select count(*) from mediship_offers where request_id = p_id)
    where id = p_id returning * into r;
   return r;
@@ -289,8 +303,13 @@ declare r mediship_requests; nm text;
 begin
   nm := case when mediship_flag('demo_pharmacies') then left(p_pharmacy, 60) else mediship_my_pharmacy_name() end;
   if nm is null then raise exception 'pharmacy not approved' using errcode = '42501'; end if;
-  update mediship_requests set status = 'rx_rejected', pharmacy = nm
-   where id = p_id and status = 'open' and not exists (select 1 from mediship_offers where request_id = p_id) returning * into r;
+  -- Only a prescription order, only by a pharmacy inside the match radius (demo simulators skip the distance check).
+  update mediship_requests q set status = 'rx_rejected', pharmacy = nm, pharmacy_id = mediship_my_pharmacy_id()
+   where q.id = p_id and q.status = 'open' and q.has_rx and not exists (select 1 from mediship_offers where request_id = p_id)
+     and (mediship_flag('demo_pharmacies') or exists (
+       select 1 from mediship_pharmacies p where p.id = mediship_my_pharmacy_id() and p.lat is not null and q.lat is not null
+         and mediship_km(q.lat, q.lng, p.lat, p.lng) <= mediship_num('match_radius_km', 5)))
+   returning * into r;
   return r;
 end $$;
 
@@ -300,7 +319,7 @@ declare who text;
 begin
   if mediship_flag('demo_open_access') then who := case when p_sender = 'pharmacy' then 'pharmacy' else 'customer' end;
   elsif exists (select 1 from mediship_requests where id = p_id and customer_ref = auth.uid()::text) then who := 'customer';
-  elsif exists (select 1 from mediship_requests where id = p_id and pharmacy = mediship_my_pharmacy_name()) then who := 'pharmacy';
+  elsif mediship_pharmacy_has(p_id) then who := 'pharmacy';
   else raise exception 'not part of this order' using errcode = '42501'; end if;
   insert into mediship_messages (request_id, sender, body)
   select p_id, who, left(p_body, 500) where exists (select 1 from mediship_requests where id = p_id and status in ('held', 'paid', 'collected'));
@@ -314,7 +333,7 @@ $$;
 create or replace function mediship_collect(p_id text) returns void language sql security definer set search_path = public as $$
   update mediship_requests set status = 'collected'
    where id = p_id and status = 'paid' and fulfilment = 'pickup'
-     and (mediship_owns(p_id) or pharmacy = mediship_my_pharmacy_name());
+     and (mediship_owns(p_id) or mediship_pharmacy_has(p_id));
 $$;
 
 -- Pretend payment: only on a demo project.
@@ -385,7 +404,7 @@ begin
     return 'amount_mismatch';
   end if;
   select * into r from mediship_requests where id = pay.request_id for update;
-  if r.status = 'held' then
+  if r.status = 'held' and now() <= r.pay_by_at then
     update mediship_requests set status = 'paid', pickup_until = now() + make_interval(mins => coalesce(hold_min, 30)) where id = r.id;
     update mediship_payments set status = 'paid', provider_payment_id = p_payment_id, paid_at = now() where id = pay.id;
     return 'paid';
@@ -421,7 +440,7 @@ declare r mediship_requests; ph mediship_pharmacies; dd mediship_delivery_detail
 begin
   select * into ph from mediship_pharmacies where user_id = p_user and status = 'approved' and licence_valid_until >= current_date;
   if ph.id is null then return jsonb_build_object('ok', false, 'reason', 'pharmacy_not_approved'); end if;
-  select * into r from mediship_requests where id = p_request_id and pharmacy = ph.name;
+  select * into r from mediship_requests where id = p_request_id and pharmacy_id = ph.id;
   if r.id is null then return jsonb_build_object('ok', false, 'reason', 'not_your_order'); end if;
   if r.status <> 'paid' or r.fulfilment <> 'delivery' then return jsonb_build_object('ok', false, 'reason', 'not_ready_for_delivery'); end if;
   if r.has_rx then return jsonb_build_object('ok', false, 'reason', 'rx_pickup_only'); end if;

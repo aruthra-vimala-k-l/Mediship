@@ -1,7 +1,7 @@
 // GENERATED from wireframe 12 by gen/gen.js, then hand-edited. Do not regenerate over edits.
 import { ROLE_LINE } from '../brand';
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from '../ui';
 import { useGo } from '../nav';
@@ -21,6 +21,11 @@ export default function CheckoutScreen() {
   const { order } = useLocalSearchParams<{ order?: string }>();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  // Back from the hosted payment page without a confirmation yet (closed it, or still processing): allow another try.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') setBusy(false); });
+    return () => sub.remove();
+  }, []);
   useEffect(() => { if (order && order !== reqId) setReqId(order); }, [order]); // coming back from the payment page
   const grand = PLATFORM_FEE + (req?.deliveryFee ?? 0);
   const rxPickupOnly = !!req?.hasRx; // v1: prescription orders are collected in person so the pharmacist can check the Rx

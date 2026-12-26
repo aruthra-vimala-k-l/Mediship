@@ -147,6 +147,41 @@ await t('late payment after the hold ended is flagged for refund, order untouche
   const r = (await sys("select status, needs_refund from mediship_requests where id='reqLate'")).rows[0];
   assert.deepEqual([r.status, r.needs_refund], ['expired', true]);
 });
+await t('payment landing after the hold deadline but before the sweep is late, not paid', async () => {
+  await mkReq(CUST_A, 'reqEdge');
+  await as('authenticated', PH_NEAR, "select mediship_make_offer('reqEdge','x',30)");
+  const oid = (await sys("select id from mediship_offers where request_id='reqEdge'")).rows[0].id;
+  await as('authenticated', CUST_A, "select mediship_choose_offer('reqEdge',$1,'pickup')", [oid]);
+  await sys("select mediship_payment_record('reqEdge','razorpay','plink_edge',1500)");
+  await sys("update mediship_requests set pay_by_at = now() - interval '1 second' where id='reqEdge'");   // no sweep run
+  assert.equal((await sys("select mediship_pay_verified('razorpay','plink_edge','pay_e',1500,'e10') r")).rows[0].r, 'late');
+  const r = (await sys("select status, needs_refund from mediship_requests where id='reqEdge'")).rows[0];
+  assert.notEqual(r.status, 'paid'); assert.equal(r.needs_refund, true);
+});
+await t('rx rejection: refused for an OTC order and for a pharmacy that is out of range', async () => {
+  await mkReq(CUST_A, 'reqOtc');
+  assert.equal((await as('authenticated', PH_NEAR, "select (mediship_reject_rx('reqOtc','x')).id r")).rows[0].r, null);
+  await mkReq(CUST_A, 'reqRxFar', { rx: true, rxImage: `storage:${CUST_A}/reqRxFar.jpg` });
+  assert.equal((await as('authenticated', PH_FAR, "select (mediship_reject_rx('reqRxFar','x')).id r")).rows[0].r, null);
+  assert.equal((await sys("select status from mediship_requests where id in ('reqOtc','reqRxFar') and status='rx_rejected'")).rows.length, 0);
+  const ok = (await as('authenticated', PH_NEAR, "select to_jsonb(mediship_reject_rx('reqRxFar','x')) r")).rows[0].r;
+  assert.equal(ok.status, 'rx_rejected');
+  await sys("update mediship_requests set status='cancelled' where id='reqOtc'");
+});
+await t('ownership follows the pharmacy account, not its name', async () => {
+  // approved names must be unique ...
+  await fails(sys("update mediship_pharmacies set name='Near Medicals' where user_id=$1", [PH_NEAR2]), /unique|duplicate/);
+  // ... and even if two accounts did end up sharing a name, the second one gets nothing of the first one's order
+  await sys('drop index mediship_pharmacies_name_approved_uq');
+  await sys("update mediship_pharmacies set name='Near Medicals' where user_id=$1", [PH_NEAR2]);
+  assert.equal((await as('authenticated', PH_NEAR2, "select mediship_pharmacy_has('reqA1') h")).rows[0].h, false);
+  assert.equal((await as('authenticated', PH_NEAR2, "select mediship_pharmacy_held(null) r")).rows.length, 0);
+  assert.equal((await as('authenticated', PH_NEAR2, "select mediship_can_read_rx('x/y.jpg') r")).rows[0].r, false);
+  await fails(as('authenticated', PH_NEAR2, "select mediship_send_message('reqA1','pharmacy','hi')"));
+  assert.equal((await as('authenticated', PH_NEAR, "select mediship_pharmacy_has('reqA1') h")).rows[0].h, true);
+  await sys("update mediship_pharmacies set name='Near Two' where user_id=$1", [PH_NEAR2]);
+  await sys("create unique index mediship_pharmacies_name_approved_uq on mediship_pharmacies (lower(btrim(name))) where status = 'approved'");
+});
 await t('delivery context: only the holding approved pharmacy, only when paid + delivery', async () => {
   const ctx = (u) => sys('select mediship_delivery_context($1,$2) c', ['reqA1', u]).then((r) => r.rows[0].c);
   assert.equal((await ctx(PH_NEAR2)).reason, 'not_your_order');
@@ -183,7 +218,7 @@ await t('Rx photo is readable by the owner and the pharmacy deciding, not by oth
   const p = `${CUST_A}/reqRx2.jpg`;
   assert.equal(await can(CUST_A, p), true); assert.equal(await can(PH_NEAR, p), true); assert.equal(await can(PH_NEAR2, p), true);
   assert.equal(await can(PH_FAR, p), false); assert.equal(await can(PH_PEND, p), false); assert.equal(await can(CUST_B, p), false);
-  await sys("update mediship_requests set status='held', pharmacy='Near Medicals' where id='reqRx2'");   // chosen: now only the holder
+  await sys(`update mediship_requests set status='held', pharmacy='Near Medicals', pharmacy_id=(select id from mediship_pharmacies where user_id='${PH_NEAR}') where id='reqRx2'`);   // chosen: now only the holder
   assert.equal(await can(PH_NEAR2, p), false); assert.equal(await can(PH_NEAR, p), true);
 });
 await t('messages: only the two sides of an order, sender is derived from who is calling', async () => {
